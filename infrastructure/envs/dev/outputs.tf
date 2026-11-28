@@ -55,6 +55,26 @@ output "device_management_deploy_role_arn" {
   value       = module.device_management_deploy_role.role_arn
 }
 
+# ---------------------------------------------------------------- frontend
+
+output "frontend_url" {
+  description = "Address of the web dashboard."
+  value       = "https://${aws_cloudfront_distribution.frontend.domain_name}"
+}
+
+output "frontend_bucket_name" {
+  value = module.frontend_bucket.name
+}
+
+output "frontend_distribution_id" {
+  value = aws_cloudfront_distribution.frontend.id
+}
+
+output "frontend_deploy_role_arn" {
+  description = "Set as AWS_FRONTEND_DEPLOY_ROLE_ARN."
+  value       = module.frontend_deploy_role.role_arn
+}
+
 # ---------------------------------------------------------------- events and storage
 
 output "edge_events_topic_arn" {

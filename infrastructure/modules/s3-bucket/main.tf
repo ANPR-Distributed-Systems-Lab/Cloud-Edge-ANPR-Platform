@@ -1,5 +1,6 @@
 # A private S3 bucket: no public access, no ACLs, encrypted at rest, TLS only.
-# Applications reach it with their IAM roles; devices and browsers through presigned URLs.
+# Applications reach it with their IAM roles; devices and browsers through presigned URLs
+# or, for a static website, through CloudFront.
 
 variable "name" {
   description = "Globally unique bucket name."
@@ -10,6 +11,12 @@ variable "versioning" {
   description = "Keep earlier versions of overwritten or deleted objects (for content that must never be lost)."
   type        = bool
   default     = false
+}
+
+variable "read_by_cloudfront_distribution_arn" {
+  description = "ARN of the CloudFront distribution that may read the objects through its origin access control (static websites). Null: no CloudFront access."
+  type        = string
+  default     = null
 }
 
 resource "aws_s3_bucket" "this" {
@@ -88,6 +95,29 @@ data "aws_iam_policy_document" "this" {
       values   = ["false"]
     }
   }
+
+  # Static websites: the CloudFront distribution reads the objects through its origin access control.
+  # Only when the caller passes the distribution; other buckets keep their policy unchanged.
+  dynamic "statement" {
+    for_each = var.read_by_cloudfront_distribution_arn == null ? [] : [1]
+
+    content {
+      sid       = "AllowCloudFrontRead"
+      actions   = ["s3:GetObject"]
+      resources = ["${aws_s3_bucket.this.arn}/*"]
+
+      principals {
+        type        = "Service"
+        identifiers = ["cloudfront.amazonaws.com"]
+      }
+
+      condition {
+        test     = "StringEquals"
+        variable = "AWS:SourceArn"
+        values   = [var.read_by_cloudfront_distribution_arn]
+      }
+    }
+  }
 }
 
 resource "aws_s3_bucket_policy" "this" {
@@ -104,4 +134,9 @@ output "name" {
 
 output "arn" {
   value = aws_s3_bucket.this.arn
+}
+
+output "regional_domain_name" {
+  description = "Regional domain name of the bucket, the origin address a CloudFront distribution reads from."
+  value       = aws_s3_bucket.this.bucket_regional_domain_name
 }

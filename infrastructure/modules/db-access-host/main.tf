@@ -172,8 +172,9 @@ resource "aws_instance" "this" {
   }
 
   lifecycle {
-    # A newer image is published every few weeks; the instance is not replaced because of it.
-    ignore_changes = [ami]
+    # Neither may replace the instance: a newer image is published every few weeks, and a stopped
+    # instance has no public IP, which reads as associate_public_ip_address = false.
+    ignore_changes = [ami, associate_public_ip_address]
   }
 }
 

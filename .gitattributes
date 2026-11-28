@@ -1,3 +1,7 @@
 # Lambda sources are zipped by Terraform; the same line endings everywhere keep the code hash
 # (and so the plan) identical on Windows and on the GitHub runner.
 infrastructure/lambdas/**/*.py text eol=lf
+
+# Terraform files embed scripts (user_data, CloudFront functions): with CRLF from a Windows checkout
+# the plan would differ from the GitHub runner's and replace resources.
+infrastructure/**/*.tf text eol=lf

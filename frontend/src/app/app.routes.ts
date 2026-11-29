@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 
+/** View 5; data.tab says whether it shows the current status or the history of the measurements. */
 const overviewPage = () =>
   import('./features/device-status/pages/device-overview-page/device-overview-page').then(
     (m) => m.DeviceOverviewPage,
@@ -16,7 +17,8 @@ const configPage = () =>
 
 export const routes: Routes = [
   { path: '', redirectTo: 'device', pathMatch: 'full' },
-  { path: 'device', loadComponent: overviewPage },
+  { path: 'device', loadComponent: overviewPage, data: { tab: 'status' } },
+  { path: 'device/history', loadComponent: overviewPage, data: { tab: 'history' } },
   { path: 'config', redirectTo: 'config/models', pathMatch: 'full' },
   { path: 'config/models', loadComponent: configPage, data: { section: 'models' } },
   { path: 'config/reading', loadComponent: configPage, data: { section: 'reading' } },

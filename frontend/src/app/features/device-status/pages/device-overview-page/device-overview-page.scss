@@ -11,13 +11,44 @@
   background: var(--app-color-surface);
 }
 
+/* The title on the left, the tabs on the right; the tabs sit on the bottom border. */
 .panel-header {
-  margin: 0;
-  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  padding: 0 1.5rem;
   border-bottom: 1px solid var(--app-color-border);
   background: var(--app-color-panel-header);
-  font-size: 1.2rem;
-  font-weight: 600;
+
+  h1 {
+    margin: 0;
+    padding: 1rem 0;
+    font-size: 1.2rem;
+    font-weight: 600;
+  }
+}
+
+.tabs {
+  display: flex;
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 1rem;
+    border-bottom: 2px solid transparent;
+    color: var(--app-color-muted);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--app-color-text);
+    }
+
+    &.active {
+      border-bottom-color: var(--app-color-accent);
+      color: var(--app-color-accent);
+    }
+  }
 }
 
 .panel-body {
@@ -38,4 +69,51 @@ dt {
 
 dd {
   margin: 0;
+}
+
+h2 {
+  margin: 2rem 0 1rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+/* Wide tables scroll inside the panel instead of widening the page. */
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+caption {
+  text-align: left;
+  padding-bottom: 0.5rem;
+  color: var(--app-color-muted);
+}
+
+th,
+td {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--app-color-border);
+  text-align: right;
+}
+
+thead th {
+  color: var(--app-color-muted);
+  font-weight: 600;
+}
+
+tbody th {
+  font-weight: normal;
+}
+
+/* The time column reads as text, the other columns as numbers. */
+th:first-child {
+  text-align: left;
 }

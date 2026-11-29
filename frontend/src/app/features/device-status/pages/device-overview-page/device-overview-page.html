@@ -1,5 +1,19 @@
 <section class="panel">
-  <h1 class="panel-header" tabindex="-1">Device</h1>
+  <div class="panel-header">
+    <h1 tabindex="-1">Device</h1>
+    <nav class="tabs" aria-label="Device views">
+      <a
+        routerLink="/device"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+        >Status</a
+      >
+      <a routerLink="/device/history" routerLinkActive="active" ariaCurrentWhenActive="page"
+        >History</a
+      >
+    </nav>
+  </div>
 
   <div class="panel-body">
     @if (loading()) {
@@ -11,7 +25,52 @@
         }
         <button type="button" (click)="load()">Try again</button>
       </p>
+    } @else if (tab === 'history') {
+      @if (history().length > 0) {
+        <div class="table-scroll">
+          <table>
+            <caption>
+              The latest measurements, newest first
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Measured</th>
+                <th scope="col">CPU °C</th>
+                <th scope="col">CPU %</th>
+                <th scope="col">RAM %</th>
+                <th scope="col">Frames/s</th>
+                <th scope="col">Detections waiting</th>
+                <th scope="col">Locations waiting</th>
+                <th scope="col">Photos waiting</th>
+                <th scope="col">Free disk MB</th>
+                <th scope="col">Running for h</th>
+                <th scope="col">GPS</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (metric of history(); track metric.recordedAt) {
+                <tr>
+                  <th scope="row">{{ metric.recordedAt | date: 'medium' }}</th>
+                  <td>{{ metric.cpuTemperatureC | number: '1.0-1' }}</td>
+                  <td>{{ metric.cpuUsagePercent | number: '1.0-0' }}</td>
+                  <td>{{ metric.ramUsagePercent | number: '1.0-0' }}</td>
+                  <td>{{ metric.processingFps | number: '1.0-1' }}</td>
+                  <td>{{ metric.queues.detectionsPending }}</td>
+                  <td>{{ metric.queues.locationsPending }}</td>
+                  <td>{{ metric.queues.imagesPending }}</td>
+                  <td>{{ metric.diskFreeMb | number }}</td>
+                  <td>{{ metric.uptimeSeconds / 3600 | number: '1.0-1' }}</td>
+                  <td>{{ metric.gps.fix }} ({{ metric.gps.satellites }})</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p>The device has not reported any measurements in the last 7 days.</p>
+      }
     } @else if (device(); as device) {
+      <h2>Connection</h2>
       <dl>
         <dt>Name</dt>
         <dd>{{ device.username }}</dd>
@@ -25,6 +84,43 @@
         <dt>Paired since</dt>
         <dd>{{ device.createdAt | date: 'medium' }}</dd>
       </dl>
+
+      <h2>Current state</h2>
+      @if (latest(); as latest) {
+        <dl>
+          <dt>Measured</dt>
+          <dd>{{ latest.recordedAt | date: 'medium' }}</dd>
+
+          <dt>CPU temperature</dt>
+          <dd>{{ latest.cpuTemperatureC | number: '1.0-1' }} °C</dd>
+
+          <dt>CPU usage</dt>
+          <dd>{{ latest.cpuUsagePercent | number: '1.0-0' }} %</dd>
+
+          <dt>RAM usage</dt>
+          <dd>{{ latest.ramUsagePercent | number: '1.0-0' }} %</dd>
+
+          <dt>Processing</dt>
+          <dd>{{ latest.processingFps | number: '1.0-1' }} frames per second</dd>
+
+          <dt>Waiting to be sent</dt>
+          <dd>
+            {{ latest.queues.detectionsPending }} detections,
+            {{ latest.queues.locationsPending }} locations, {{ latest.queues.imagesPending }} photos
+          </dd>
+
+          <dt>Free disk</dt>
+          <dd>{{ latest.diskFreeMb | number }} MB</dd>
+
+          <dt>Running for</dt>
+          <dd>{{ latest.uptimeSeconds / 3600 | number: '1.0-1' }} h</dd>
+
+          <dt>GPS</dt>
+          <dd>{{ latest.gps.fix }}, {{ latest.gps.satellites }} satellites</dd>
+        </dl>
+      } @else {
+        <p>The device has not reported any measurements in the last 7 days.</p>
+      }
     }
   </div>
 </section>

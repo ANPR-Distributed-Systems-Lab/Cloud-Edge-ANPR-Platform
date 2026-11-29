@@ -4,25 +4,49 @@
   min-height: 100dvh;
 }
 
+/* A thin console bar; the bright line under it runs only part of the way, like a progress rule. */
 .top-bar {
+  position: relative;
   display: flex;
   align-items: stretch;
   height: 64px;
   background: var(--app-color-sidebar);
   border-bottom: 1px solid var(--app-color-border);
+
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    width: 18%;
+    height: 1px;
+    background: var(--app-color-border-strong);
+  }
 }
 
+/* Small spaced label over a large condensed title, as on the console's section headings. */
 .brand {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
   width: 260px;
   padding-inline: 1.25rem;
   box-sizing: border-box;
   border-right: 1px solid var(--app-color-border);
   color: var(--app-color-brand);
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-family: var(--app-font-display);
+  font-size: 1.45rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
   text-decoration: none;
+  text-transform: uppercase;
+}
+
+.brand-label {
+  color: var(--app-color-muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.3em;
 }
 
 .layout {
@@ -33,57 +57,94 @@
 
 .sidebar {
   flex: 0 0 260px;
-  padding-block: 0.5rem;
+  padding-block: 0.75rem;
   border-right: 1px solid var(--app-color-border);
   background: var(--app-color-sidebar);
 }
 
+/* Group headings read as small spaced labels, the items under them as a folder tree. */
 .group {
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 52px;
+  min-height: 48px;
   padding-inline: 1.25rem;
   border: 0;
   background: none;
   color: var(--app-color-sidebar-muted);
-  font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.25em;
   text-transform: uppercase;
-  cursor: pointer;
 }
 
 .group:hover {
   background: var(--app-color-sidebar-hover);
+  color: var(--app-color-text);
 }
 
 ul {
-  margin: 0;
+  position: relative;
+  margin: 0 0 0.5rem;
   padding: 0;
   list-style: none;
+
+  /* The vertical line of the tree. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 23px;
+    left: 1.75rem;
+    width: 1px;
+    background: var(--app-color-border);
+  }
 }
 
 ul a {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: 0.6rem;
   min-height: 46px;
-  padding-inline: 2.5rem 1.25rem;
-  border-left: 3px solid transparent;
+  padding-inline: 2.6rem 1.25rem;
   color: var(--app-color-sidebar-text);
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
   text-decoration: none;
+  text-transform: uppercase;
+
+  /* The branch from the tree line to the folder. */
+  &::before {
+    content: '';
+    position: absolute;
+    left: 1.75rem;
+    width: 0.55rem;
+    height: 1px;
+    background: var(--app-color-border);
+  }
+
+  lucide-icon {
+    display: flex;
+    flex: none;
+    opacity: 0.75;
+  }
 }
 
 ul a:hover {
   background: var(--app-color-sidebar-hover);
 }
 
+/* The selected row is lit, as in the console's file tree. */
 ul a.active {
-  border-left-color: var(--app-color-accent);
-  background: var(--app-color-sidebar-hover);
+  background: var(--app-color-highlight);
   color: var(--app-color-accent);
+
+  lucide-icon {
+    opacity: 1;
+  }
 }
 
 main {
@@ -102,22 +163,23 @@ main {
   margin-block-end: 1rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--app-color-border);
-  border-left: 4px solid var(--app-color-success);
+  border-left: 3px solid var(--app-color-success);
   background: var(--app-color-surface);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.06em;
 }
 
 .notice.error {
-  border-left-color: var(--app-color-error);
+  border-color: var(--app-color-error-soft);
+  border-left-color: var(--app-color-alert);
+  color: #ffd5d8;
 }
 
 .notice button {
   min-width: 44px;
-  min-height: 44px;
+  padding: 0;
   border: 0;
-  background: none;
-  color: inherit;
   font-size: 1.25rem;
-  cursor: pointer;
 }
 
 @media (max-width: 700px) {

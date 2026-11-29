@@ -1,11 +1,13 @@
 <section class="panel">
-  <h1 class="panel-header" tabindex="-1">{{ title }}</h1>
+  <div class="panel-header">
+    <h1 tabindex="-1"><span class="eyebrow" aria-hidden="true">Configuration</span>{{ title }}</h1>
+  </div>
 
   <div class="panel-body">
     @if (loading()) {
-      <p>Loading…</p>
+      <p class="loading" role="status">Loading…</p>
     } @else if (error() !== null) {
-      <p>
+      <p class="failure">
         @if (error()) {
           {{ error() }}
         }

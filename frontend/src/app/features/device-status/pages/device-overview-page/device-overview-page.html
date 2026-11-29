@@ -1,6 +1,6 @@
 <section class="panel">
   <div class="panel-header">
-    <h1 tabindex="-1">Device</h1>
+    <h1 tabindex="-1"><span class="eyebrow" aria-hidden="true">Diagnostics</span>Device</h1>
     <nav class="tabs" aria-label="Device views">
       <a
         routerLink="/device"
@@ -17,9 +17,9 @@
 
   <div class="panel-body">
     @if (loading()) {
-      <p>Loading…</p>
+      <p class="loading" role="status">Loading…</p>
     } @else if (error() !== null) {
-      <p>
+      <p class="failure">
         @if (error()) {
           {{ error() }}
         }
@@ -67,59 +67,156 @@
           </table>
         </div>
       } @else {
-        <p>The device has not reported any measurements in the last 7 days.</p>
+        <p class="empty">The device has not reported any measurements in the last 7 days.</p>
       }
     } @else if (device(); as device) {
       <h2>Connection</h2>
-      <dl>
-        <dt>Name</dt>
-        <dd>{{ device.username }}</dd>
-
-        <dt>State</dt>
-        <dd>{{ device.online ? 'Online' : 'Offline' }}</dd>
-
-        <dt>Last report</dt>
-        <dd>{{ device.lastMetricsAt ? (device.lastMetricsAt | date: 'medium') : 'never' }}</dd>
-
-        <dt>Paired since</dt>
-        <dd>{{ device.createdAt | date: 'medium' }}</dd>
+      <dl class="readouts">
+        <div>
+          <dt>Name</dt>
+          <dd>{{ device.username }}</dd>
+        </div>
+        <div [class.alert]="!device.online">
+          <dt>
+            <lucide-icon
+              [img]="icons.Radar"
+              [size]="14"
+              [strokeWidth]="1.5"
+              aria-hidden="true"
+            />State
+          </dt>
+          <dd class="state">{{ device.online ? 'Online' : 'Offline' }}</dd>
+        </div>
+        <div>
+          <dt>
+            <lucide-icon
+              [img]="icons.Activity"
+              [size]="14"
+              [strokeWidth]="1.5"
+              aria-hidden="true"
+            />Last report
+          </dt>
+          <dd class="small">
+            {{ device.lastMetricsAt ? (device.lastMetricsAt | date: 'medium') : 'never' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Paired since</dt>
+          <dd class="small">{{ device.createdAt | date: 'medium' }}</dd>
+        </div>
       </dl>
 
       <h2>Current state</h2>
       @if (latest(); as latest) {
-        <dl>
-          <dt>Measured</dt>
-          <dd>{{ latest.recordedAt | date: 'medium' }}</dd>
-
-          <dt>CPU temperature</dt>
-          <dd>{{ latest.cpuTemperatureC | number: '1.0-1' }} °C</dd>
-
-          <dt>CPU usage</dt>
-          <dd>{{ latest.cpuUsagePercent | number: '1.0-0' }} %</dd>
-
-          <dt>RAM usage</dt>
-          <dd>{{ latest.ramUsagePercent | number: '1.0-0' }} %</dd>
-
-          <dt>Processing</dt>
-          <dd>{{ latest.processingFps | number: '1.0-1' }} frames per second</dd>
-
-          <dt>Waiting to be sent</dt>
-          <dd>
-            {{ latest.queues.detectionsPending }} detections,
-            {{ latest.queues.locationsPending }} locations, {{ latest.queues.imagesPending }} photos
-          </dd>
-
-          <dt>Free disk</dt>
-          <dd>{{ latest.diskFreeMb | number }} MB</dd>
-
-          <dt>Running for</dt>
-          <dd>{{ latest.uptimeSeconds / 3600 | number: '1.0-1' }} h</dd>
-
-          <dt>GPS</dt>
-          <dd>{{ latest.gps.fix }}, {{ latest.gps.satellites }} satellites</dd>
+        <dl class="readouts">
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.Thermometer"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />CPU temperature
+            </dt>
+            <dd>{{ latest.cpuTemperatureC | number: '1.0-1' }} <span class="unit">°C</span></dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.Cpu"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />CPU usage
+            </dt>
+            <dd>{{ latest.cpuUsagePercent | number: '1.0-0' }} <span class="unit">%</span></dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.MemoryStick"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />RAM usage
+            </dt>
+            <dd>{{ latest.ramUsagePercent | number: '1.0-0' }} <span class="unit">%</span></dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.Gauge"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />Processing
+            </dt>
+            <dd>{{ latest.processingFps | number: '1.0-1' }} <span class="unit">fps</span></dd>
+          </div>
+          <div class="wide">
+            <dt>
+              <lucide-icon
+                [img]="icons.Inbox"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />Waiting to be sent
+            </dt>
+            <dd>
+              {{ latest.queues.detectionsPending }} <span class="unit">detections,</span>
+              {{ latest.queues.locationsPending }} <span class="unit">locations,</span>
+              {{ latest.queues.imagesPending }} <span class="unit">photos</span>
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.HardDrive"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />Free disk
+            </dt>
+            <dd>{{ latest.diskFreeMb | number }} <span class="unit">MB</span></dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.Timer"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />Running for
+            </dt>
+            <dd>{{ latest.uptimeSeconds / 3600 | number: '1.0-1' }} <span class="unit">h</span></dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.Satellite"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />GPS
+            </dt>
+            <dd>
+              {{ latest.gps.fix }}<span class="unit">, {{ latest.gps.satellites }} satellites</span>
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.History"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />Measured
+            </dt>
+            <dd class="small">{{ latest.recordedAt | date: 'medium' }}</dd>
+          </div>
         </dl>
       } @else {
-        <p>The device has not reported any measurements in the last 7 days.</p>
+        <p class="empty">The device has not reported any measurements in the last 7 days.</p>
       }
     }
   </div>

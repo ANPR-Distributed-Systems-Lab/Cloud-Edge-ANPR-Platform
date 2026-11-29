@@ -53,8 +53,15 @@ class Queues:
                    queue("metrics", METRIC_CODEC, METRIC_RETENTION_DAYS, METRIC_MAX_ROWS),
                    queue("images", IMAGE_CODEC, IMAGE_RETENTION_DAYS, IMAGE_MAX_ROWS))
 
+    def all(self) -> tuple[PersistentQueue, ...]:
+        return self.detections, self.locations, self.metrics, self.images
+
+    def discard(self) -> dict[str, int]:
+        """Deletes every item of every queue, waiting and quarantined. Returns the count per queue."""
+        return {queue.name: queue.discard() for queue in self.all()}
+
     def close(self) -> None:
-        for queue in (self.detections, self.locations, self.metrics, self.images):
+        for queue in self.all():
             queue.close()
 
 

@@ -64,6 +64,19 @@ class FrameSaver:
             except Exception as e:  # never let the encoder thread die
                 log("photo_error", level="error", frameId=frame_id, error=repr(e))
 
+    def discard(self) -> int:
+        """Drops the frames waiting to be encoded and deletes every photo file. Returns how many files there were.
+        The rows of the photos are the images queue's (Queues.discard)."""
+        while True:
+            try:
+                self._waiting.get_nowait()
+            except queue.Empty:
+                break
+        files = [*self.directory.glob("*.jpg"), *self.directory.glob("*.part")]
+        for path in files:
+            path.unlink(missing_ok=True)
+        return len(files)
+
     def save(self, frame: Frame, frame_id: str, photos: PhotosConfiguration) -> None:
         path = self.directory / f"{frame_id}.jpg"
         part = path.with_name(path.name + ".part")

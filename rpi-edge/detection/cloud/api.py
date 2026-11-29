@@ -7,11 +7,13 @@ and the faults of the device and its account that any answer can show (common/fa
   403 otherwise                     not a device token
   404 DEVICE_NOT_FOUND              device-management does not know the device (deleted, or another environment)
 
-Each clears with the next successful answer of the endpoint that showed it. Any other error answer is for the
-caller to judge (account_fault() tells whether one of these explains it).
+Each clears with the next successful answer of the endpoint that showed it, and each is passed on to
+`on_account_fault` (detection/ownership.py decides what the device keeps). Any other error answer is for the caller
+to judge (account_fault() tells whether one of these explains it).
 """
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from common import fault_catalog as kinds
@@ -53,11 +55,12 @@ def account_fault(response: Response) -> FaultKind | None:
 
 class Api:
     def __init__(self, http: Http, auth: CognitoAuth | None, api_base_url: str | None, faults: FaultBoard,
-                 clock=time.monotonic) -> None:
+                 on_account_fault: Callable[[FaultKind], None] = lambda fault: None, clock=time.monotonic) -> None:
         self.http = http
         self.auth = auth
         self.api_base_url = api_base_url
         self.faults = faults
+        self.on_account_fault = on_account_fault
         self.clock = clock
         self.health = CloudHealth()
         self._shown_by: dict[str, FaultKind] = {}  # endpoint -> the account fault its latest answer showed
@@ -86,7 +89,9 @@ class Api:
             raise
         except AuthError as e:
             self.health.last_failure_at, self.health.sign_in_failed = self.clock(), True
-            self.faults.report(kinds.NO_CREDENTIALS if isinstance(e, CredentialsError) else kinds.SIGN_IN_REFUSED)
+            fault = kinds.NO_CREDENTIALS if isinstance(e, CredentialsError) else kinds.SIGN_IN_REFUSED
+            self.faults.report(fault)
+            self.on_account_fault(fault)
             raise
         self.health.last_answer_at, self.health.sign_in_failed = self.clock(), False
         self.faults.clear(kinds.NO_CREDENTIALS, kinds.SIGN_IN_REFUSED)
@@ -105,3 +110,5 @@ class Api:
                 self.faults.report(fault)
             if before is not None and before is not fault and before not in self._shown_by.values():
                 self.faults.clear(before)
+        if fault is not None:
+            self.on_account_fault(fault)

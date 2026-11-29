@@ -16,7 +16,8 @@ own, started here:
 
 The loop starts once there is a configuration (from the cloud or the copy on the device) and a set of models (the
 cache or a download). A short press of the run switch stops and starts the analysis (loop.Hold); the other workers
-go on. main.py runs the mode until it is switched or the container stops.
+go on. Once the device is sure it has no owner, ownership.py deletes what it keeps for one. main.py runs the
+mode until it is switched or the container stops.
 """
 import threading
 from collections.abc import Callable
@@ -44,6 +45,7 @@ from detection.gps.source import FixedLocationSource, LocationSource, NoLocation
 from detection.gps.tracker import GpsTracker
 from detection.loop import FrameLoop, Hold
 from detection.metrics import MetricsSampler
+from detection.ownership import Ownership
 from detection.pipeline import Pipeline
 from detection.rules.alerts import AlertWatch
 from detection.throughput import FrameCounter
@@ -63,17 +65,21 @@ def run(stop: threading.Event, peripherals: Peripherals) -> None:
     except EnvironmentIncomplete as e:
         log("detection_not_configured", level="error", error=str(e))
         return
-    http = Http()
-    auth = CognitoAuth(env.cognito_region, env.cognito_client_id, env.credentials_file, http) if env.signs_in else None
     faults, hold = FaultBoard(), Hold()  # a new board per run of the mode: what a fault counts starts again
-    api = Api(http, auth, env.api_base_url, faults)
+    # What the device keeps: the configuration, the queues and photos for the owner, the alert list in memory.
     configuration = ConfigurationStore(env.config_dir)
     models, alerts, frames = ModelSlot(), AlertWatch(), FrameCounter()
     queues = Queues.open(env.state_dir / "outbox")
+    photos = FrameSaver(env.state_dir / "frames", queues.images, configuration)
+    ownership = Ownership(env.state_dir / "outbox", queues, photos, alerts)
+    configuration.subscribe(ownership.on_configuration)
+    # The platform: every answer that shows a fault of the account reaches the ownership rules.
+    http = Http()
+    auth = CognitoAuth(env.cognito_region, env.cognito_client_id, env.credentials_file, http) if env.signs_in else None
+    api = Api(http, auth, env.api_base_url, faults, on_account_fault=ownership.on_account_fault)
     gps, gps_workers = _gnss(env)
     feedback = Feedback(FeedbackSources(configuration, models, queues, gps, api.health, alerts, faults, hold,
                                         env.state_dir, _gps_kind(env)), peripherals)
-    photos = FrameSaver(env.state_dir / "frames", queues.images, configuration)
     log("detection_starting", cloud=env.api_base_url, authenticated=auth is not None, gps=_gps_kind(env),
         pending=queues.detections.pending())
 

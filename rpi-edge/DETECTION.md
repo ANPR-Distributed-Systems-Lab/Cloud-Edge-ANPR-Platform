@@ -200,6 +200,30 @@ a stand-in with the service defaults for this Pi, used only until the device run
 
   then delete the local file. Rotation and token lifetimes remain open points of `docs/identity-and-access.md`.
 
+**Without an owner** (`ownership.py`, decided 2026-11-28). What the Pi buffers belongs to the owner of the device:
+the plates, the track, the photos and the measurements waiting to be sent (with their quarantines), and the alert
+list in memory. Once the Pi is sure the device has no owner, it deletes all of it at once (`outbox_discarded`,
+logged with the counts; not a fault). The models are not personal data and stay.
+
+| Signal | Meaning | The Pi |
+|---|---|---|
+| 403 `DEVICE_NOT_PAIRED` (`GET /api/v1/alerts`) | operations-service knows no owner of the device | deletes everything |
+| 404 `DEVICE_NOT_FOUND` (device-management) | the device was deleted | deletes everything |
+| a configuration with another `deviceId` | new credentials: another device | deletes everything |
+| sign-in refused, no credentials, token refused, not a device token | the owner cannot be confirmed now | forgets the alert list (fetched again later) |
+| any other answer, no answer at all | nothing is known about the owner | keeps everything |
+
+- Unpairing is deleting the device: there is no transfer to another account, and a device registered again gets a
+  new `deviceId`. Its old data could never be sent as the same device, and as the new one its track would land in
+  the account of the new owner; the platform would not keep data of a device without an owner either (it ends in
+  the DLQ of operations-service, `docs/api/ingest-detections.md`, section 6).
+- A device unpaired for good deletes what it records at each poll until it is paired again, so nothing is kept
+  longer than one interval; the log shows only the rounds that delete something.
+- Accepted loss: a device that was just paired gets `DEVICE_NOT_PAIRED` until operations-service has the pairing
+  (seconds), and deletes what it recorded meanwhile.
+- The `deviceId` the buffers belong to is in `/state/outbox/owner.json`, so a change is noticed across restarts;
+  the first configuration a Pi gets is recorded without deleting anything.
+
 ## 6. Models
 
 Weights are never in git (root `CLAUDE.md`). Decided 2026-11-12:

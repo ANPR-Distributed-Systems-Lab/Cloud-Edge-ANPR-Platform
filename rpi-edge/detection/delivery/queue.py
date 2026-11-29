@@ -6,7 +6,7 @@
 Every write is a committed transaction with synchronous=FULL, so an item that was added survives a power cut.
 Items older than the retention, and the oldest beyond max_rows, are dropped (prune). Detections hold plate texts
 and locations hold coordinates (personal data): only what is to be sent is stored, and never for longer than the
-retention.
+retention, nor once the device has no owner (discard, detection/ownership.py).
 """
 import json
 import sqlite3
@@ -133,6 +133,15 @@ class PersistentQueue[T]:
                     f"SELECT item_key, item_time, ?, ?, ?, body FROM {self.name} WHERE id = ?",
                     (now, status, reason, row_id))
                 self._db.execute(f"DELETE FROM {self.name} WHERE id = ?", (row_id,))
+
+    def discard(self) -> int:
+        """Deletes everything, waiting and quarantined. Returns how many items there were."""
+        with self._lock, self._db:
+            count = sum(self._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                        for table in (self.name, f"{self.name}_quarantine"))
+            self._db.execute(f"DELETE FROM {self.name}")
+            self._db.execute(f"DELETE FROM {self.name}_quarantine")
+        return count
 
     def prune(self, max_rows: int | None = None) -> list[T]:
         """Drops the items past the retention and beyond max_rows (the queue's own, or a lower one from the

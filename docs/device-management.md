@@ -87,7 +87,9 @@ here.
   defaults against it).
 - The resolution is fixed at 4056x3040, so `camera.fps` is at most 11.7. `exposureUs` and `maxExposureUs` are at
   most 80 ms: an exposure must end before the next frame starts, and the sensor runs at 10 fps or faster.
-- `ETag` is the quoted version (`"3"`) and `If-None-Match` is compared weakly (RFC 9110).
+- `ETag` is the quoted device and version (`"<deviceId>-3"`): every device starts at version 1, so the version alone
+  would answer 304 to a device that still holds the configuration of another one. `If-None-Match` is compared weakly
+  (RFC 9110).
 
 ## 4. Online state
 

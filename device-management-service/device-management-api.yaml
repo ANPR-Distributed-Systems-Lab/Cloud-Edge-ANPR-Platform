@@ -61,7 +61,8 @@ paths:
       summary: Configuration of the device
       description: |
         Called by a person (View 4) or by the device, which polls it with conditional requests: send the last ETag in
-        If-None-Match to get 304 when nothing changed. The ETag follows the version of the configuration.
+        If-None-Match to get 304 when nothing changed. The ETag is opaque; it changes with the device and the version
+        of its configuration.
       parameters:
         - name: If-None-Match
           in: header
@@ -72,7 +73,7 @@ paths:
           description: OK
           headers:
             ETag:
-              description: Version of the configuration
+              description: Device and version of the configuration, opaque to the caller
               schema: { type: string }
           content:
             application/json:
@@ -81,7 +82,7 @@ paths:
           description: Configuration unchanged since the given ETag
           headers:
             ETag:
-              description: Current version of the configuration (the same value that was sent)
+              description: ETag of the current configuration (the same value that was sent)
               schema: { type: string }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -106,7 +107,7 @@ paths:
           description: OK
           headers:
             ETag:
-              description: New version of the configuration
+              description: ETag of the new configuration
               schema: { type: string }
           content:
             application/json:

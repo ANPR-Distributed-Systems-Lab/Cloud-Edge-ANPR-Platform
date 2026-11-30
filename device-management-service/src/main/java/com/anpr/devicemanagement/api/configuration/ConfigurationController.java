@@ -21,7 +21,7 @@ public class ConfigurationController implements ConfigurationApi {
     @Override
     public ResponseEntity<DeviceConfigurationResponse> getDeviceConfiguration(String ifNoneMatch) {
         DeviceConfiguration configuration = configurationService.get(currentCaller.get());
-        String etag = ConfigurationETag.of(configuration.getVersion());
+        String etag = ConfigurationETag.of(configuration.getDeviceId(), configuration.getVersion());
         if (ConfigurationETag.matches(ifNoneMatch, etag)) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
         }
@@ -33,7 +33,7 @@ public class ConfigurationController implements ConfigurationApi {
         DeviceConfiguration configuration = configurationService.update(
                 currentCaller.get(), request.getVersion(), mapper.toSettings(request));
         return ResponseEntity.ok()
-                .eTag(ConfigurationETag.of(configuration.getVersion()))
+                .eTag(ConfigurationETag.of(configuration.getDeviceId(), configuration.getVersion()))
                 .body(mapper.toResponse(configuration));
     }
 }

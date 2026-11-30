@@ -6,6 +6,7 @@
   metrics     DeviceMetric, 6 days (older ones are refused)     POST /api/v1/device/metrics
   images      ImageJob, 30 days, photos.maxStored (JPEG beside)  POST /api/v1/images/presigned-urls, then PUT to S3
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,9 +45,10 @@ class Queues:
     images: PersistentQueue[ImageJob]
 
     @classmethod
-    def open(cls, directory: Path) -> "Queues":
+    def open(cls, directory: Path, accepts: Callable[[], bool] = lambda: True) -> "Queues":
         def queue(name, codec, retention_days, max_rows):
-            return PersistentQueue(directory / f"{name}.sqlite3", name, codec, retention_days, max_rows)
+            return PersistentQueue(directory / f"{name}.sqlite3", name, codec, retention_days, max_rows,
+                                   accepts=accepts)
 
         return cls(queue("detections", DETECTION_CODEC, DETECTION_RETENTION_DAYS, DETECTION_MAX_ROWS),
                    queue("locations", LOCATION_CODEC, LOCATION_RETENTION_DAYS, LOCATION_MAX_ROWS),
@@ -55,10 +57,6 @@ class Queues:
 
     def all(self) -> tuple[PersistentQueue, ...]:
         return self.detections, self.locations, self.metrics, self.images
-
-    def discard(self) -> dict[str, int]:
-        """Deletes every item of every queue, waiting and quarantined. Returns the count per queue."""
-        return {queue.name: queue.discard() for queue in self.all()}
 
     def close(self) -> None:
         for queue in self.all():

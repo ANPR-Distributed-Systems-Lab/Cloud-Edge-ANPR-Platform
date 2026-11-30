@@ -22,6 +22,11 @@ TOKEN_REFUSED = FaultKind("token_refused", "token refused (401)")
 NOT_DEVICE_TOKEN = FaultKind("not_device_token", "not a device token")
 DEVICE_NOT_FOUND = FaultKind("device_not_found", "device not found")
 NO_OWNER = FaultKind("no_owner", "device has no owner")
+OTHER_DEVICE = FaultKind("other_device", "another device")
+ACCESS_DENIED = FaultKind("access_denied", "access denied (403)")
+
+# --- detection: the data of another identity (identity/wipe.py) -------------------------------------------------
+WIPE_FAILED = FaultKind("wipe_failed", "wipe failed")
 
 # --- detection: the models (cloud/model_updater.py) ------------------------------------------------------------
 NO_MODELS = FaultKind("no_models", "no models")
@@ -55,7 +60,8 @@ USB_ERROR = FaultKind("usb_error", "USB error")
 
 SYSTEM = (UNDERVOLTAGE, THROTTLED, CPU_HOT)
 DETECTION = (NO_CONFIG, CONFIG_REFUSED, CONFIG_POLL_FAILED, NO_CREDENTIALS, SIGN_IN_REFUSED, TOKEN_REFUSED,
-             NOT_DEVICE_TOKEN, DEVICE_NOT_FOUND, NO_OWNER, NO_MODELS, MODEL_NOT_PUBLISHED, MODELS_NOT_UPDATED,
+             NOT_DEVICE_TOKEN, DEVICE_NOT_FOUND, NO_OWNER, OTHER_DEVICE, ACCESS_DENIED, WIPE_FAILED,
+             NO_MODELS, MODEL_NOT_PUBLISHED, MODELS_NOT_UPDATED,
              MODEL_LOAD_FAILED, PLATES_NOT_SENT, TRACK_NOT_SENT, METRICS_NOT_SENT, PHOTOS_NOT_SENT, REFUSED_ITEMS,
              DATA_DROPPED, ALERT_LIST_FAILED, ALERT_LIST_INVALID, FRAME_LOOP_FAILED, GPS_NOT_CONFIGURED, GPS_SILENT,
              CLOCK_WRONG, SD_LOW)

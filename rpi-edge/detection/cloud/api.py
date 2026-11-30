@@ -4,22 +4,24 @@ and the faults of the device and its account that any answer can show (common/fa
   no credentials, sign-in refused   Cognito gave no token (cloud/cognito.py)
   401                               token refused: still refused after a renewal (another app client, a wrong pool)
   403 DEVICE_NOT_PAIRED             the device has no owner (operations-service, GET /api/v1/alerts)
-  403 otherwise                     not a device token
+  403 FORBIDDEN                     not a device token
+  403 otherwise                     access denied: not from our services (the gateway, a firewall), proves nothing
   404 DEVICE_NOT_FOUND              device-management does not know the device (deleted, or another environment)
 
 Each clears with the next successful answer of the endpoint that showed it, and each is passed on to
-`on_account_fault` (detection/ownership.py decides what the device keeps). Any other error answer is for the caller
+the tenure (detection/identity/tenure.py), which decides whether the run goes on and is closed to requests once
+it has ended. Any other error answer is for the caller
 to judge (account_fault() tells whether one of these explains it).
 """
 import threading
 import time
-from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Protocol
 
 from common import fault_catalog as kinds
 from common.faults import FaultBoard, FaultKind
 from common.jsonlog import log
-from detection.cloud.cognito import AuthError, CognitoAuth, CredentialsError
+from detection.cloud.cognito import AuthError, CognitoAuth, CredentialsError, OtherDevice
 from detection.cloud.transport import Http, NetworkError, Response
 from detection.contract.problem import Problem
 
@@ -47,20 +49,43 @@ def account_fault(response: Response) -> FaultKind | None:
         return kinds.TOKEN_REFUSED
     if response.status == 403:
         code = Problem.of(response.status, response.body).code
-        return kinds.NO_OWNER if code == "DEVICE_NOT_PAIRED" else kinds.NOT_DEVICE_TOKEN
+        return {"DEVICE_NOT_PAIRED": kinds.NO_OWNER, "FORBIDDEN": kinds.NOT_DEVICE_TOKEN}.get(
+            code, kinds.ACCESS_DENIED)
     if response.status == 404 and Problem.of(response.status, response.body).code == "DEVICE_NOT_FOUND":
         return kinds.DEVICE_NOT_FOUND
     return None
 
 
+def auth_fault(error: AuthError) -> FaultKind:
+    if isinstance(error, CredentialsError):
+        return kinds.NO_CREDENTIALS
+    return kinds.OTHER_DEVICE if isinstance(error, OtherDevice) else kinds.SIGN_IN_REFUSED
+
+
+class Session(Protocol):
+    """The run the requests belong to (identity/tenure.py)."""
+
+    def open(self) -> bool: ...
+
+    def on_account_fault(self, fault: FaultKind) -> None: ...
+
+
+class AlwaysOpen:
+    def open(self) -> bool:
+        return True
+
+    def on_account_fault(self, fault: FaultKind) -> None:
+        pass
+
+
 class Api:
     def __init__(self, http: Http, auth: CognitoAuth | None, api_base_url: str | None, faults: FaultBoard,
-                 on_account_fault: Callable[[FaultKind], None] = lambda fault: None, clock=time.monotonic) -> None:
+                 session: Session | None = None, clock=time.monotonic) -> None:
         self.http = http
         self.auth = auth
         self.api_base_url = api_base_url
         self.faults = faults
-        self.on_account_fault = on_account_fault
+        self.session = session or AlwaysOpen()
         self.clock = clock
         self.health = CloudHealth()
         self._shown_by: dict[str, FaultKind] = {}  # endpoint -> the account fault its latest answer showed
@@ -76,6 +101,8 @@ class Api:
             all_headers = {"X-Trace-Id": trace_id, **(headers or {})}
             if self._authenticated(url):
                 all_headers["Authorization"] = f"Bearer {self.auth.token()}"
+            if not self.session.open():
+                raise NetworkError("this run has ended")
             return self.http.request(method, url, headers=all_headers, body=body)
 
         try:
@@ -89,12 +116,12 @@ class Api:
             raise
         except AuthError as e:
             self.health.last_failure_at, self.health.sign_in_failed = self.clock(), True
-            fault = kinds.NO_CREDENTIALS if isinstance(e, CredentialsError) else kinds.SIGN_IN_REFUSED
+            fault = auth_fault(e)
             self.faults.report(fault)
-            self.on_account_fault(fault)
+            self.session.on_account_fault(fault)
             raise
         self.health.last_answer_at, self.health.sign_in_failed = self.clock(), False
-        self.faults.clear(kinds.NO_CREDENTIALS, kinds.SIGN_IN_REFUSED)
+        self.faults.clear(kinds.NO_CREDENTIALS, kinds.SIGN_IN_REFUSED, kinds.OTHER_DEVICE)
         self._account(url, response)
         return response
 
@@ -111,4 +138,4 @@ class Api:
             if before is not None and before is not fault and before not in self._shown_by.values():
                 self.faults.clear(before)
         if fault is not None:
-            self.on_account_fault(fault)
+            self.session.on_account_fault(fault)

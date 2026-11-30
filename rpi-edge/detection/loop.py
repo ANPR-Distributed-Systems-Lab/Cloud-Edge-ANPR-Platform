@@ -111,7 +111,8 @@ class FrameLoop:
     def _buffer(self, result: FrameResult) -> None:
         if not result.events:
             return
-        self.detections.add(result.events)
+        if not self.detections.add(result.events):  # the identity of the device is in doubt (identity/tenure.py)
+            return
         for event in result.events:  # the detectionId is the trace id of a detection
             log("detection_buffered", traceId=event.detection_id, frameId=event.frame_id,
                 ocrConfidence=event.ocr_confidence, detectorConfidence=event.detector_confidence)

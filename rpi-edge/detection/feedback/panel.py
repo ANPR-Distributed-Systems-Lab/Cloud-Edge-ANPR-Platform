@@ -71,17 +71,19 @@ class FeedbackSources:
     faults: FaultBoard
     hold: Hold
     state_dir: Path  # on the SD card: its free space
-    gps_kind: str  # module, fixed or none (detection/main.py)
+    gps_kind: str  # module, fixed or none (detection/session.py)
+    confirmed: bool  # whether this run may collect (identity/)
 
 
 class Feedback:
-    def __init__(self, sources: FeedbackSources, peripherals: Peripherals, clock=time.monotonic) -> None:
+    def __init__(self, sources: FeedbackSources, peripherals: Peripherals, monitor: FaultMonitor | None = None,
+                 clock=time.monotonic) -> None:
         self.sources = sources
         self.peripherals = peripherals
         self.clock = clock
         self.frame_rate = FrameRate(clock)
         self.pages = Pages(len(PAGES), peripherals.page_switch)
-        self.monitor = FaultMonitor(peripherals.beep_later, clock)
+        self.monitor = monitor or FaultMonitor(peripherals.beep_later, clock)
         self.measured = MeasuredFaults(sources.queues, sources.gps, sources.gps_kind, clock)
         self._last_plates: deque[tuple[str, float, bool]] = deque(maxlen=LAST_PLATES)  # plate, read at, alert
         self._alert: Alert | None = None
@@ -134,6 +136,8 @@ class Feedback:
         configuration, loaded = src.configuration.current, src.models.get()
         if src.hold.held:
             stage = Stage.STOPPED
+        elif not src.confirmed:
+            stage = Stage.CONFIRMING
         elif configuration is None:
             stage = Stage.WAIT_CONFIG
         else:

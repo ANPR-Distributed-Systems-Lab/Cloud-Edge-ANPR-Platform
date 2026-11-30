@@ -49,7 +49,9 @@ Code: `detection/`, one small module per step, grouped by what it deals with:
 
 ```
 detection/
-  main.py         assembles the parts and starts the threads (the docstring lists them)
+  main.py         the mode as a sequence of sessions, with the wipe between them
+  session.py      one session: assembles the parts and starts the threads (the docstring lists them)
+  identity/       whose data the device keeps: seal, confirmation, wipe, what ends a session (section 5)
   loop.py         the frame loop: capture, position, pipeline, queue, observers; a summary every 30 s
   pipeline.py     one frame and its position -> the events to buffer (detector, send rule, OCR)
   feedback/       the LCD pages (screens.py), the LEDs (lights.py), the faults (faults.py), panel.py drives them
@@ -200,29 +202,47 @@ a stand-in with the service defaults for this Pi, used only until the device run
 
   then delete the local file. Rotation and token lifetimes remain open points of `docs/identity-and-access.md`.
 
-**Without an owner** (`ownership.py`, decided 2026-11-28). What the Pi buffers belongs to the owner of the device:
-the plates, the track, the photos and the measurements waiting to be sent (with their quarantines), and the alert
-list in memory. Once the Pi is sure the device has no owner, it deletes all of it at once (`outbox_discarded`,
-logged with the counts; not a fault). The models are not personal data and stay.
+**Whose data the Pi keeps** (`detection/identity/`, decided 2026-11-30). Only what it collects while the account in the
+credentials file is correct and the device is registered and has an owner is stored and sent. Anything else is deleted
+before it can reach another account.
 
-| Signal | Meaning | The Pi |
-|---|---|---|
-| 403 `DEVICE_NOT_PAIRED` (`GET /api/v1/alerts`) | operations-service knows no owner of the device | deletes everything |
-| 404 `DEVICE_NOT_FOUND` (device-management) | the device was deleted | deletes everything |
-| a configuration with another `deviceId` | new credentials: another device | deletes everything |
-| sign-in refused, no credentials, token refused, not a device token | the owner cannot be confirmed now | forgets the alert list (fetched again later) |
-| any other answer, no answer at all | nothing is known about the owner | keeps everything |
+- **One session, one identity** (`session.py`). The detection mode is a sequence of sessions. Whatever casts doubt on the
+  identity ends the session: every thread stops, so nothing in memory (a batch already taken from a queue, a frame
+  waiting to be encoded) survives, and the data is wiped before the next session. A token of any other device is never
+  handed out: the `sub` of the access token, which is the `deviceId`, is compared at every sign-in (`cloud/cognito.py`).
+- **The seal** (`/state/seal.json`) is the confirmed identity: the `deviceId` and a salted scrypt fingerprint of the
+  account, the API and the app client. With a matching seal the Pi collects at once, also without network. Without
+  one, or with another credentials file or environment, it wipes first and runs an unconfirmed session, which collects
+  nothing and has nothing to send (`CONFIRMING DEVICE` on the LCD).
+- **Confirmed** means, in one go: the sign-in works, `GET /api/v1/device/config` (without an ETag) answers with exactly that
+  `deviceId`, and `GET /api/v1/alerts` does not answer `DEVICE_NOT_PAIRED`. A configuration exists only for a
+  registered device, and a registered device has an owner. If operations-service cannot be asked, the configuration is
+  enough, unless it has said before that the device has no owner. A device just paired waits until
+  operations-service has the pairing, so it loses nothing.
+- **The wipe** deletes whole files: the queues, the photos and the cached configuration. Deleting rows would leave the
+  plates readable in the free pages of SQLite. The models stay. It is logged with counts (`data_wiped`); only a wipe
+  that fails is a fault, and detection does not start until it works.
+- **Power cuts.** The seal is removed before anything is deleted and written only after everything is confirmed, so a
+  cut at any moment leaves either confirmed data with its seal or data without one, which the next start deletes.
 
-- Unpairing is deleting the device: there is no transfer to another account, and a device registered again gets a
-  new `deviceId`. Its old data could never be sent as the same device, and as the new one its track would land in
-  the account of the new owner; the platform would not keep data of a device without an owner either (it ends in
-  the DLQ of operations-service, `docs/api/ingest-detections.md`, section 6).
-- A device unpaired for good deletes what it records at each poll until it is paired again, so nothing is kept
-  longer than one interval; the log shows only the rounds that delete something.
-- Accepted loss: a device that was just paired gets `DEVICE_NOT_PAIRED` until operations-service has the pairing
-  (seconds), and deletes what it recorded meanwhile.
-- The `deviceId` the buffers belong to is in `/state/outbox/owner.json`, so a change is noticed across restarts;
-  the first configuration a Pi gets is recorded without deleting anything.
+| Signal | The Pi |
+|---|---|
+| 403 `DEVICE_NOT_PAIRED`, 403 `FORBIDDEN`, 404 `DEVICE_NOT_FOUND` | ends the session and wipes |
+| sign-in refused, no usable credentials file, a token or a configuration of another device | ends the session and wipes |
+| the credentials file changed (checked every 2 s, twice in a row) | sends nothing from the moment of the change, ends the session and wipes |
+| no network, 429, 5xx, a locked account (`Password attempts exceeded`) | keeps everything, tries again |
+| 401 after a renewal, a 403 without a code of our services | keeps everything, sends nothing: the gateway is at fault, not the account |
+
+- **No loop.** A session that keeps being revoked shortly after it was confirmed is confirmed again after 10, 20, 40 ... 600 s,
+  and after `DEVICE_NOT_PAIRED` only once operations-service itself lists the alerts. A refused sign-in is remembered for
+  5 min, so the Pi does not lock its own account; a changed file is tried at once.
+- **A thread that does not stop** within 20 s (a camera that hangs) could write after the wipe: the process ends, and the
+  container starts again without the seal.
+- **What this cannot do.** Without network the Pi does not know that it was unpaired: it deletes at the first contact.
+  What was sent before the platform said so is gone: ingest accepts the token of a deleted device until it
+  expires, and those events end in the DLQ. A password changed only in Cognito is noticed when the refresh token ends.
+  A device registered again is a new device, so its unsent data is deleted even if the owner is the same.
+  Nothing on the SD card is encrypted.
 
 ## 6. Models
 

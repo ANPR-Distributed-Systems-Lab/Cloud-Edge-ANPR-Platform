@@ -174,6 +174,8 @@ class ImageUploader:
                 log("image_quarantined", level="error", traceId=trace_id, frameId=job.frame_id, reason=problem)
                 self._quarantine([queued], response.status, problem)
                 continue
+            if not self.api.session.open():  # the identity of this run has ended: nothing more leaves
+                return GATE_RECHECK_SECONDS
             if low_priority and self.link_busy():  # a detection came in meanwhile: the rest waits, URLs are cheap
                 return self._defer()
             try:

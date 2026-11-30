@@ -1,6 +1,6 @@
 """The LCD pages of the detection mode, built from one Snapshot per refresh (panel.py).
 
-  home         DETECTING    2.9 fps     what runs: DETECTING, DETECTION STOPPED, WAITING FOR CONFIG / MODELS
+  home         DETECTING    2.9 fps     DETECTING, DETECTION STOPPED, CONFIRMING DEVICE, WAITING FOR ...
                network           ok     ok, offline, connecting, no sign-in, denied (the token is refused)
                GPS           3D fix     3D fix, 2D fix, no fix, no data (the module says nothing)
                unsent plates     12     detections waiting to be sent
@@ -32,6 +32,7 @@ MEGABYTES_PER_GIGABYTE = 1000
 
 class Stage(Enum):
     STOPPED = "stopped"  # the driver stopped the analysis
+    CONFIRMING = "confirming"  # the identity of the device is not confirmed: nothing is collected
     WAIT_CONFIG = "config"
     WAIT_MODELS = "models"
     RUNNING = "running"
@@ -77,7 +78,8 @@ class Snapshot:
 
 
 def home_lines(s: Snapshot, pages: Pages) -> list[str]:
-    first = {Stage.STOPPED: "DETECTION STOPPED", Stage.WAIT_CONFIG: "WAITING FOR CONFIG",
+    first = {Stage.STOPPED: "DETECTION STOPPED", Stage.CONFIRMING: "CONFIRMING DEVICE",
+             Stage.WAIT_CONFIG: "WAITING FOR CONFIG",
              Stage.WAIT_MODELS: "WAITING FOR MODELS"}.get(s.stage) or row("DETECTING", f"{s.fps:.1f} fps")
     return [first, row("network", network_text(s)), row("GPS", gps_text(s.gps)),
             row("unsent plates", count(s.waiting.plates))]

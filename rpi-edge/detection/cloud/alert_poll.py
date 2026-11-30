@@ -44,7 +44,8 @@ class AlertPoller:
             current = self.configuration.current
             stop.wait(current.intervals.alerts_poll_seconds if current else UNCONFIGURED_POLL_SECONDS)
 
-    def poll_once(self) -> None:
+    def poll_once(self) -> bool | None:
+        """Returns whether operations-service knows an owner of the device, None when it did not say."""
         trace_id = uuid7()
         etag = self.watch.etag
         try:
@@ -52,17 +53,20 @@ class AlertPoller:
                                         headers={"If-None-Match": etag} if etag else None)
         except (NetworkError, AuthError) as e:
             log("alert_poll_failed", level="warning", traceId=trace_id, error=str(e))
-            return
+            return None
         if response.status == 304:  # the list is still the one taken last: an invalid one is gone
             self.faults.succeeded(kinds.ALERT_LIST_FAILED)
             self.faults.clear(kinds.ALERT_LIST_INVALID)
-            return
+            return True
         if response.status != 200:
-            if account_fault(response) is None:
+            fault = account_fault(response)
+            if fault is None:
                 self.faults.failed(kinds.ALERT_LIST_FAILED)
+            elif fault is not kinds.ACCESS_DENIED and self.watch.forget():  # the owner cannot be confirmed now
+                log("alert_list_forgotten", level="warning", reason=fault.code)
             log("alert_poll_failed", level="warning", traceId=trace_id, status=response.status,
                 code=Problem.of(response.status, response.body).code)
-            return
+            return False if fault is kinds.NO_OWNER else None
         self.faults.succeeded(kinds.ALERT_LIST_FAILED)
         try:
             alerts = AlertList.from_document(response.json())
@@ -70,7 +74,8 @@ class AlertPoller:
             self.faults.report(kinds.ALERT_LIST_INVALID)
             log("alert_list_refused", level="error", traceId=trace_id,
                 problems=e.problems if isinstance(e, ContractError) else [str(e)])
-            return
+            return True
         self.watch.replace(alerts, response.headers.get("etag"))
         self.faults.clear(kinds.ALERT_LIST_INVALID)
         log("alert_list_updated", traceId=trace_id, alerts=len(alerts.items))
+        return True

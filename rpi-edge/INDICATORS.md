@@ -38,7 +38,7 @@ next start of the mode (a restart of the container or a switch of the mode).
 
 | LED (GPIO) | Colour | On | Blinking (1 Hz) | Off |
 |---|---|---|---|---|
-| run (5) | green | | frames are analysed | analysis stopped with the run switch, waiting for the configuration or the models, or the frame loop failing |
+| run (5) | green | | frames are analysed | analysis stopped with the run switch, the device not confirmed, waiting for the configuration or the models, or the frame loop failing |
 | net (6) | green | the platform answers (any HTTP answer) | no answer: the data waits in the queues on the SD card | no request yet, or the sign-in is refused (no token) |
 | gps (13) | green | a fix young enough for the frames (`gps.maxFixAgeSeconds`) | no such fix: no plate is read until there is one | no data from a module |
 | queue (19) | yellow | plates or track points wait to be sent | only photos wait (they go when the link is free) | nothing waits |
@@ -68,7 +68,7 @@ The alert LED needs no acknowledgement: a short press of the run switch (stop) o
 
 | Page | Shows |
 |---|---|
-| home | `DETECTING` and frames per second (or `DETECTION STOPPED`, `WAITING FOR CONFIG / MODELS`); `network` ok, offline, connecting, no sign-in, denied; `GPS` 3D fix, 2D fix, no fix, no data; `unsent plates` |
+| home | `DETECTING` and frames per second (or `DETECTION STOPPED`, `CONFIRMING DEVICE` while the account and the pairing are not confirmed and nothing is collected, `WAITING FOR CONFIG / MODELS`); `network` ok, offline, connecting, no sign-in, denied; `GPS` 3D fix, 2D fix, no fix, no data; `unsent plates` |
 | GPS 2/6 | the fix and its age, satellites used of those in view, accuracy, speed |
 | WAITING TO SEND 3/6 | plates, track points and photos waiting to be sent |
 | FAULTS 4/6 | the faults, one per row |
@@ -88,8 +88,11 @@ An alert replaces whichever page shows for 15 s: `*** ALERT ***`, the plate and 
 | sign-in refused | `sign_in_refused` | Cognito refuses the sign-in: wrong password, unknown user, unknown app client (`COGNITO_CLIENT_ID`) | a request gets a token | check the device account and `COGNITO_CLIENT_ID` | as above |
 | token refused (401) | `token_refused` | the gateway refuses the token even after a renewal (a token of another app client or user pool) | that endpoint answers with success | check `COGNITO_CLIENT_ID` and `COGNITO_REGION` against the environment | `access_token_refused` |
 | not a device token | `not_device_token` | 403 FORBIDDEN: the token is valid but not of a device account | that endpoint answers with success | the credentials belong to a person, not to the device | `batch_forbidden`, `image_urls_forbidden` |
-| device not found | `device_not_found` | 404 DEVICE_NOT_FOUND from device-management: the device was deleted, or belongs to another environment | that endpoint answers with success | register the device again (`create_device.py`) and put its new credentials on the Pi; the Pi has deleted what it kept (DETECTION.md, section 5) | `config_poll_failed` (code), `outbox_discarded` |
-| device has no owner | `no_owner` | 403 DEVICE_NOT_PAIRED from `GET /api/v1/alerts`: no person owns the device, so it has no alert list | the alert list answers with success | pair the device with an account; the Pi has deleted what it kept (DETECTION.md, section 5) | `alert_poll_failed` (code), `outbox_discarded` |
+| device not found | `device_not_found` | 404 DEVICE_NOT_FOUND from device-management: the device was deleted, or belongs to another environment | that endpoint answers with success | register the device again (`create_device.py`) and put its new credentials on the Pi; the Pi has deleted what it kept (DETECTION.md, section 5) | `config_poll_failed` (code), `data_wiped` |
+| device has no owner | `no_owner` | 403 DEVICE_NOT_PAIRED from `GET /api/v1/alerts`: no person owns the device, so it has no alert list | the alert list answers with success | pair the device with an account; the Pi has deleted what it kept (DETECTION.md, section 5) | `alert_poll_failed` (code), `data_wiped` |
+| another device | `other_device` | the account signs in as another device than the confirmed one, or the platform sends the configuration of another device; the Pi has deleted what it kept | a sign-in as the device of this session works | check which account is in the credentials file | `tenure_ended`, `configuration_of_another_device` |
+| access denied (403) | `access_denied` | a 403 that does not come from our services (the gateway, a firewall); the data waits | that endpoint answers with success | check the gateway and `API_BASE_URL` | `batch_forbidden`, `config_poll_failed` |
+| wipe failed | `wipe_failed` | data of an identity that is no longer confirmed could not be deleted; detection does not start, and the LCD shows `WIPE FAILED` | the wipe works (tried every 5 s) | check the SD card (full, read-only, damaged) | `wipe_failed` (error) |
 | no models | `no_models` | an update failed and the device has no models at all: it cannot detect | the configured versions run | check the network and the models bucket | `models_update_failed` |
 | model not published | `model_not_published` | 409 MODEL_NOT_PUBLISHED: the configuration names a model version that is not in the models bucket | the configured versions run | publish it (`anpr-publish-model`) or set a published version in the configuration | `models_update_failed` (error) |
 | models not updated | `models_not_updated` | 3 failed updates in a row with an answer (an error status, an expired download URL, a damaged file) while an older set runs | the configured versions run | check device-management and the models bucket | `models_update_failed` |
@@ -123,16 +126,17 @@ gateway's own answers (401, 429, 503, 504) have no such body.
 | 304 | config, alerts | keeps what it has | clears the fault of that endpoint |
 | 400, 413, 415 | ingest, metrics, photo URLs | quarantines the items the error names (or the batch), sends the rest again | refused items |
 | 400 | alerts (a malformed request) | keeps the list, tries again | alert list failed (after 3) |
-| 401 | all (gateway) | renews the token and tries once more; a second 401 is kept | token refused (401) |
-| 403 DEVICE_NOT_PAIRED | alerts | keeps the list it has | device has no owner |
-| 403 FORBIDDEN, other 403 | all | keeps the data, waits 10 min before the stream tries again | not a device token |
-| 404 DEVICE_NOT_FOUND | config, models, metrics, photo URLs | keeps the data, tries again | device not found |
+| 401 | all (gateway) | renews the token and tries once more; after a second 401 the data waits | token refused (401) |
+| 403 DEVICE_NOT_PAIRED | alerts | ends the session and deletes everything (DETECTION.md, section 5) | device has no owner |
+| 403 FORBIDDEN | all | ends the session and deletes everything | not a device token |
+| 403 without a code of our services | all | keeps the data, waits 10 min before the stream tries again | access denied (403) |
+| 404 DEVICE_NOT_FOUND | config, models, metrics, photo URLs | ends the session and deletes everything | device not found |
 | 404 without a code (no such route) | all | keeps the data, backs off | the fault of the endpoint (after 3) |
 | 409 MODEL_NOT_PUBLISHED | models | runs the set it has, tries again | model not published |
 | 429, 500, 502, 503, 504 | all | keeps the data, backs off (honours `Retry-After`) | the fault of the endpoint (after 3) |
 | S3 403, 404, 5xx | photo PUT, model download (presigned URLs) | keeps the file, asks for fresh URLs next time | photos not sent / models not updated (after 3) |
-| Cognito NotAuthorized, UserNotFound, ResourceNotFound, PasswordResetRequired, UserNotConfirmed, InvalidParameter | sign-in | no token until the setup is fixed | sign-in refused |
-| Cognito TooManyRequests, InternalError, 5xx | sign-in | treated as no answer | none (net LED) |
+| Cognito NotAuthorized, UserNotFound, ResourceNotFound, PasswordResetRequired, UserNotConfirmed, InvalidParameter | sign-in | ends the session and deletes everything; tries again after 5 min, or at once with a changed file | sign-in refused |
+| Cognito TooManyRequests, InternalError, 5xx, `Password attempts exceeded` | sign-in | treated as no answer | none (net LED) |
 | no answer (timeout, DNS, no route) | all | keeps the data, backs off | none (net LED) |
 
 ## 3. Collection mode

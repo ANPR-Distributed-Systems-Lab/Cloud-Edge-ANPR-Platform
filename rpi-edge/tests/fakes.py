@@ -2,6 +2,7 @@
 import hashlib
 import json
 
+from detection.cloud.api import AlwaysOpen
 from detection.cloud.transport import NetworkError, Response
 
 
@@ -50,6 +51,7 @@ class FakeApi:
 
     def __init__(self, *answers) -> None:
         self.http = FakeHttp(*answers)
+        self.session = AlwaysOpen()
 
     @property
     def requests(self):

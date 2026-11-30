@@ -56,6 +56,8 @@ class ModelUpdater:
             stop.wait(wait)
 
     def load_cached(self) -> None:
+        if self.slot.get() is not None:  # loaded by an earlier run of the mode: models belong to no identity
+            return
         cached = self.store.cached()
         if cached is not None:
             self.slot.put(self.load(cached))

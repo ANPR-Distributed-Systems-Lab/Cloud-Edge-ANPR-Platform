@@ -190,6 +190,6 @@ recreate the pool, a deliberate one-off step that was done on `dev` like this:
 - **Owner lookup cost.** Services may cache `deviceId` → `accountId` for a short time.
 - **Device with no owner.** `GET /api/v1/alerts` answers 403 `DEVICE_NOT_PAIRED` to a device that operations knows
   no owner of (its `device.paired` has not arrived yet, or it was unpaired). The Raspberry Pi then deletes
-  everything it keeps for an owner (queues, photos, the alert list), as it does on 404 `DEVICE_NOT_FOUND` and on a
-  configuration of another device; a device just paired may lose what it recorded in the seconds before operations
-  has the pairing (`rpi-edge/DETECTION.md`, section 5).
+  everything it has collected, as it does on 404 `DEVICE_NOT_FOUND`, a refused sign-in or another account in its
+  credentials file, and collects again only once its identity is confirmed. A device just paired waits until
+  operations has the pairing (`rpi-edge/DETECTION.md`, section 5).

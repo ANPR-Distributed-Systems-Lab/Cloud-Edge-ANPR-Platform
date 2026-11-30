@@ -75,7 +75,7 @@ def panel(tmp_path, clock):
         "run", "net", "gps", "queue", "alert", "fault")}), TactSwitch(FakeButton()), TactSwitch(FakeButton()))
     sources = FeedbackSources(FakeConfiguration(), slot, Queues.open(tmp_path / "outbox"),
                               FixedLocationSource(52.2, 21.0), CloudHealth(last_answer_at=1.0), watch, faults, Hold(),
-                              tmp_path, "fixed")
+                              tmp_path, "fixed", confirmed=True)
     return Feedback(sources, peripherals, clock=lambda: clock[0]), peripherals
 
 

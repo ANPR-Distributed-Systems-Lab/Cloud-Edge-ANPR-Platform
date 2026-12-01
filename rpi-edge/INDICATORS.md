@@ -61,7 +61,7 @@ The alert LED needs no acknowledgement: a short press of the run switch (stop) o
 
 | Switch (GPIO) | Short press | Long press (2 s) |
 |---|---|---|
-| run (22) | stop / start the analysis: the camera closes, the queues go on being sent | switch to the collection mode |
+| run (22) | stop / start the analysis and the track: the camera closes, no plate, photo or position is collected; what was collected before and the metrics are still sent | switch to the collection mode |
 | page (23) | next LCD page | back to the home page |
 
 ### LCD pages

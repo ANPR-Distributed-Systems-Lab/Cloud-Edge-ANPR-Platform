@@ -351,7 +351,8 @@ from `GPS_DEVICE` (`/dev/ttyAMA0`) and needs no commands: it sends NMEA sentence
   moving car.
 - **The track** (`gps/recorder.py`): the latest fresh fix every `intervals.locationSampleSeconds` (5 s), moving or
   not (decided 2026-11-15: simpler than a separate rate while stationary), none without a fresh fix (5 s). The
-  platform refuses a point without a position.
+  platform refuses a point without a position. None either while the driver has stopped the detection; a fix received
+  meanwhile is not used after the start.
 - **Sources** (`GPS_DEVICE`, `GPS_FIXED_LOCATION` in `.env`): the module; a fixed `lat,lon` for development and for
   replaying recordings (no fix needed); or neither, then no frame is ever read and the log says why
   (`gps_not_configured`).
@@ -422,7 +423,8 @@ device does with each answer of the platform: [INDICATORS.md](INDICATORS.md). In
 - An accepted plate on the alert list replaces the LCD page for 15 s (`*** ALERT ***`, the plate, the alert text
   without Polish letters), the buzzer gives three beeps of 0.4 s and the red alert LED blinks, then stays on until
   the analysis is stopped or the mode switched; nothing needs to be acknowledged.
-- A short press of the run switch stops the analysis (the camera closes, the senders go on emptying the queues)
+- A short press of the run switch stops the analysis and the track (the camera closes; what was collected before
+  and the metrics are still sent)
   and starts it again; holding it for 2 s switches to the collection mode.
 - A fault lights the red fault LED, is listed on the FAULTS page, is logged (`fault_raised`, `fault_cleared`) and
   sounds a 3 s tone when it appears. Requests and the frame loop light theirs after 3 failures in a row; no

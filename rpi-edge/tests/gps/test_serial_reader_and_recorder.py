@@ -59,10 +59,11 @@ class Recorder:
     def __init__(self, tmp_path, **config):
         self.now = T0
         self.fix = None
+        self.held = False
         self.store = ConfigurationStore(tmp_path / "config")
         self.store.apply(configuration_document(intervals={"locationSampleSeconds": 5} | config), None)
         self.queue = PersistentQueue(tmp_path / "l.sqlite3", "locations", LOCATION_CODEC, 30, 1000)
-        self.recorder = LocationRecorder(self, self.queue, self.store, clock=lambda: self.now)
+        self.recorder = LocationRecorder(self, self.queue, self.store, lambda: self.held, clock=lambda: self.now)
 
     def latest_fix(self):
         return self.fix
@@ -81,6 +82,17 @@ def test_a_moving_device_records_a_point_every_sample_interval(tmp_path):
     assert r.queue.pending() == 3
     first = r.queue.oldest(1)[0].item
     assert first.speed_mps == 14.0 and first.heading_deg == 90.0
+
+
+def test_nothing_is_recorded_while_the_driver_has_stopped_the_detection(tmp_path):
+    r = Recorder(tmp_path)
+    assert r.arrive(0, speed=14.0)
+    r.held = True
+    assert not any(r.arrive(second, speed=14.0) for second in range(1, 31))
+    r.held = False
+    assert not r.recorder.record_once()  # the latest fix was received while stopped
+    assert r.arrive(31, speed=14.0)
+    assert r.queue.pending() == 2
 
 
 def test_a_stationary_device_records_at_the_same_interval(tmp_path):

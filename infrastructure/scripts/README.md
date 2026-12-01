@@ -51,7 +51,8 @@ python infrastructure/scripts/environment/environment_reset.py --prefix anpr-dev
 python infrastructure/scripts/environment/environment_reset.py --prefix anpr-dev --confirm anpr-dev   # deletes
 ```
 
-Afterwards create your account again with `identity/create_user.py`.
+Afterwards create your account again with `identity/create_user.py`, the device with `identity/create_device.py`, and put
+its [credentials on the Pi](#putting-the-credentials-on-the-pi): the reset deletes the account of the device too.
 
 ### db_tunnel.py: reach the private database from this computer
 
@@ -88,49 +89,41 @@ python infrastructure/scripts/identity/create_device.py --person-username kamil 
 python infrastructure/scripts/identity/create_device.py --delete <deviceId> --profile dev
 ```
 
+An existing file is only replaced with `--force`.
+
 #### Putting the credentials on the Pi
 
-The device reads its login from `/config/device-credentials.json` in the Docker volume `rpi-edge_rpi-edge-config`
-on the Pi. The Docker context `rpi` (SSH to the Pi, see `rpi-edge/RASPBERRY_PI_SETUP.md`, step 6) lets you do it from
-this computer. Run the commands from the `rpi-edge/` folder.
+The device reads them from `/config/device-credentials.json`, in the volume `rpi-edge_rpi-edge-config` on the Pi. Run the
+commands from `rpi-edge/`; `--context rpi` sends them to the Pi.
 
-The Pi keeps only what it collects with a confirmed account (`rpi-edge/DETECTION.md`, section 5). Another file, or the
-same file against another environment, makes it delete the queues, the photos and the cached configuration by itself
-before it sends anything, so no volume has to be removed. The models stay.
+**The Pi already runs the current code and its `.env` is right:** copy the file, nothing else. The device notices it
+within seconds, deletes the data of the previous account by itself and needs no restart.
 
-**Replacing the credentials** (also after a reset of the environment, once the new device is created and
-`rpi-edge/.env` names the new API and app client):
+```powershell
+cd G:\repos\Cloud-Edge-ANPR-Platform\rpi-edge
+docker --context rpi compose cp C:\secrets\rpi-01.json rpi-edge:/config/device-credentials.json
+```
 
-1. Build the image and create the container without starting it. On a Pi that already runs the current code, skip this.
+**The Pi runs older code, has no container yet, or the environment was rebuilt:** follow
+[Deploying to the Pi](../../rpi-edge/README.md#deploying-to-the-pi), "First start, or a new device account". Older code can
+send the unsent data of the previous account to the new one, so it must be replaced before the file is copied.
 
-   ```powershell
-   cd G:\repos\Cloud-Edge-ANPR-Platform\rpi-edge
-   docker --context rpi compose create --build
-   ```
+After a reset of the data (`environment_reset.py`) `API_BASE_URL` and `COGNITO_CLIENT_ID` stay the same; after Terraform has
+created the environment again, take them from here (from the repository root):
 
-2. Copy the file in. A running device notices it within seconds and needs no restart.
+```powershell
+terraform -chdir=infrastructure/envs/dev output -raw api_endpoint
+terraform -chdir=infrastructure/envs/dev output -json user_pool_client_ids   # "device"
+```
 
-   ```powershell
-   docker --context rpi compose cp C:\secrets\rpi-01.json rpi-edge:/config/device-credentials.json
-   ```
-
-3. Start it and follow the log: `data_wiped` (if there was anything of the old device), `identity_confirmed`, then
-   `session_starting` with `confirmed: true`.
-
-   ```powershell
-   docker --context rpi compose up -d
-   docker --context rpi compose logs -f
-   ```
-
-Removing the volume `rpi-edge_rpi-edge-state` alone or `rpi-edge_rpi-edge-config` alone is safe too: without the seal in
-`state` everything is wiped, and without the credentials in `config` nothing is collected.
-
-Check the file without printing it (it holds the password), then delete the local copy:
+Check that the file is there without printing it (it holds the password), then delete the local copy:
 
 ```powershell
 docker --context rpi run --rm -v rpi-edge_rpi-edge-config:/config alpine ls -l /config/device-credentials.json
 Remove-Item C:\secrets\rpi-01.json
 ```
+
+The log must show `identity_confirmed` (`docker --context rpi compose logs -f`).
 
 ### check_platform.py: see what the platform shows the owner of a device
 

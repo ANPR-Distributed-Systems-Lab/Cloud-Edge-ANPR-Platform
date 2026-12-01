@@ -197,7 +197,7 @@ a stand-in with the service defaults for this Pi, used only until the device run
   repository, `.env` or an image. To place them after pairing (from `rpi-edge/`, Docker context `rpi`):
 
   ```bash
-  docker compose cp device-credentials.json rpi-edge:/config/device-credentials.json
+  docker --context rpi compose cp C:\secrets\rpi-01.json rpi-edge:/config/device-credentials.json
   ```
 
   then delete the local file. Rotation and token lifetimes remain open points of `docs/identity-and-access.md`.

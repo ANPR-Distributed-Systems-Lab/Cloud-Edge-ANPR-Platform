@@ -201,7 +201,8 @@ def run(args):
     print(f"  username:  {device.username}")
     print(f"Credentials written to {out}\n")
     print("Next steps:")
-    print(f"  1. docker compose cp {out} rpi-edge:/config/device-credentials.json")
+    print("  1. From rpi-edge/, on a Pi that runs the current code (otherwise deploy it first, rpi-edge/README.md):")
+    print(f"     docker --context rpi compose cp {out} rpi-edge:/config/device-credentials.json")
     print("  2. Delete the local file.")
     print(f"A failed test is cleaned up with: python create_device.py --delete {device.device_id}")
 

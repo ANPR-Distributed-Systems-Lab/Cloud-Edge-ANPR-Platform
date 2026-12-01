@@ -6,7 +6,7 @@
 Every write is a committed transaction with synchronous=FULL, so an item that was added survives a power cut.
 Items older than the retention, and the oldest beyond max_rows, are dropped (prune). Detections hold plate texts
 and locations hold coordinates (personal data): only what is to be sent is stored, and never for longer than the
-retention.
+retention, nor once the identity of the device is in doubt (detection/identity/).
 """
 import json
 import sqlite3
@@ -50,13 +50,15 @@ class Batch[T]:
 
 class PersistentQueue[T]:
     def __init__(self, path: Path, name: str, codec: ItemCodec[T], retention_days: float, max_rows: int,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time, accepts: Callable[[], bool] = lambda: True) -> None:
+        """`accepts`: whether items may be stored now (identity/tenure.py); while not, they are dropped."""
         path.parent.mkdir(parents=True, exist_ok=True)
         self.name = name  # also the table name: a fixed identifier of this code, never user input
         self.codec = codec
         self.retention_seconds = retention_days * SECONDS_PER_DAY
         self.max_rows = max_rows
         self.clock = clock
+        self.accepts = accepts
         # One connection shared by the producer (writes) and the sender (reads, deletes), behind a lock.
         self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
         self._lock = threading.Lock()
@@ -84,14 +86,18 @@ class PersistentQueue[T]:
         with self._lock:
             self._db.close()
 
-    def add(self, items: list[T]) -> None:
-        """The items of one moment (e.g. the detections of a frame), in one transaction."""
+    def add(self, items: list[T]) -> bool:
+        """The items of one moment (e.g. the detections of a frame), in one transaction. Returns whether they were
+        stored."""
+        if not self.accepts():
+            return False
         codec = self.codec
         rows = [(codec.key_of(i), codec.time_of(i), json.dumps(codec.to_document(i), separators=(",", ":")))
                 for i in items]
         with self._lock, self._db:
             self._db.executemany(
                 f"INSERT OR IGNORE INTO {self.name} (item_key, item_time, body) VALUES (?, ?, ?)", rows)
+        return True
 
     def oldest(self, limit: int) -> list[Queued[T]]:
         with self._lock:

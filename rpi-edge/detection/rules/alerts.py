@@ -23,6 +23,12 @@ class AlertWatch:
         with self._lock:
             self._by_plate, self.etag, self.loaded = by_plate, etag, True
 
+    def forget(self) -> bool:
+        """Drops the list, as before the first one: the next poll fetches it whole. Returns whether there was one."""
+        with self._lock:
+            had, self._by_plate, self.etag, self.loaded = self.loaded, {}, None, False
+        return had
+
     def match(self, plate: str) -> Alert | None:
         return self._by_plate.get(plate)
 

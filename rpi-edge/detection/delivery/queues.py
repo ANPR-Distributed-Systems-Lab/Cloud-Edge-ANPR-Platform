@@ -6,9 +6,11 @@
   metrics     DeviceMetric, 6 days (older ones are refused)     POST /api/v1/device/metrics
   images      ImageJob, 30 days, photos.maxStored (JPEG beside)  POST /api/v1/images/presigned-urls, then PUT to S3
 """
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from common import fault_catalog as kinds
 from detection.config.environment import Environment
 from detection.contract.ingest import DetectionBatch, DetectionEvent
 from detection.contract.locations import LocationBatch, LocationPoint
@@ -43,17 +45,21 @@ class Queues:
     images: PersistentQueue[ImageJob]
 
     @classmethod
-    def open(cls, directory: Path) -> "Queues":
+    def open(cls, directory: Path, accepts: Callable[[], bool] = lambda: True) -> "Queues":
         def queue(name, codec, retention_days, max_rows):
-            return PersistentQueue(directory / f"{name}.sqlite3", name, codec, retention_days, max_rows)
+            return PersistentQueue(directory / f"{name}.sqlite3", name, codec, retention_days, max_rows,
+                                   accepts=accepts)
 
         return cls(queue("detections", DETECTION_CODEC, DETECTION_RETENTION_DAYS, DETECTION_MAX_ROWS),
                    queue("locations", LOCATION_CODEC, LOCATION_RETENTION_DAYS, LOCATION_MAX_ROWS),
                    queue("metrics", METRIC_CODEC, METRIC_RETENTION_DAYS, METRIC_MAX_ROWS),
                    queue("images", IMAGE_CODEC, IMAGE_RETENTION_DAYS, IMAGE_MAX_ROWS))
 
+    def all(self) -> tuple[PersistentQueue, ...]:
+        return self.detections, self.locations, self.metrics, self.images
+
     def close(self) -> None:
-        for queue in (self.detections, self.locations, self.metrics, self.images):
+        for queue in self.all():
             queue.close()
 
 
@@ -61,10 +67,14 @@ def streams(queues: Queues, env: Environment) -> list[Stream]:
     """The streams sent as JSON batches (the photos have their own uploader, delivery/uploads.py)."""
     return [
         Stream("detections", env.ingest_url, queues.detections, DetectionBatch,
-               lambda c: c.batching.detections_batch_size, lambda c: c.batching.max_batch_delay_seconds),
+               lambda c: c.batching.detections_batch_size, lambda c: c.batching.max_batch_delay_seconds,
+               kinds.PLATES_NOT_SENT, loss_is_fault=True),
         Stream("locations", env.locations_url, queues.locations, LocationBatch,
-               lambda c: c.batching.locations_batch_size, lambda c: c.batching.max_batch_delay_seconds),
+               lambda c: c.batching.locations_batch_size, lambda c: c.batching.max_batch_delay_seconds,
+               kinds.TRACK_NOT_SENT, loss_is_fault=True),
         # One measurement is recorded per interval: it leaves at once, and after an outage the backlog goes in
         # batches of the largest size the contract allows.
-        Stream("metrics", env.metrics_url, queues.metrics, MetricsBatch, lambda c: MAX_METRICS_BATCH, lambda c: 0.0),
+        # Metrics older than 6 days are dropped by design (the platform refuses them after 7): no fault.
+        Stream("metrics", env.metrics_url, queues.metrics, MetricsBatch, lambda c: MAX_METRICS_BATCH, lambda c: 0.0,
+               kinds.METRICS_NOT_SENT, loss_is_fault=False),
     ]

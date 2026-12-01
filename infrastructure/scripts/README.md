@@ -94,41 +94,36 @@ The device reads its login from `/config/device-credentials.json` in the Docker 
 on the Pi. The Docker context `rpi` (SSH to the Pi, see `rpi-edge/RASPBERRY_PI_SETUP.md`, step 6) lets you do it from
 this computer. Run the commands from the `rpi-edge/` folder.
 
-**After a reset of the environment** (the old device no longer exists):
+The Pi keeps only what it collects with a confirmed account (`rpi-edge/DETECTION.md`, section 5). Another file, or the
+same file against another environment, makes it delete the queues, the photos and the cached configuration by itself
+before it sends anything, so no volume has to be removed. The models stay.
 
-1. Stop the container and remove its volumes. `rpi-edge_rpi-edge-config` holds the old credentials and the cached
-   configuration, `rpi-edge_rpi-edge-state` the unsent events, photos and the model cache. None of it fits a new
-   `deviceId`. To keep the model cache, remove only the `config` volume.
+**Replacing the credentials** (also after a reset of the environment, once the new device is created and
+`rpi-edge/.env` names the new API and app client):
+
+1. Build the image and create the container without starting it. On a Pi that already runs the current code, skip this.
 
    ```powershell
    cd G:\repos\Cloud-Edge-ANPR-Platform\rpi-edge
-   docker --context rpi compose down
-   docker --context rpi volume rm rpi-edge_rpi-edge-config rpi-edge_rpi-edge-state
+   docker --context rpi compose create --build
    ```
 
-2. Create the new device (above). Build the image, create the container without starting it and copy the file in,
-   so detection cannot start before the credentials are there.
+2. Copy the file in. A running device notices it within seconds and needs no restart.
 
    ```powershell
-   docker --context rpi compose create --build
    docker --context rpi compose cp C:\secrets\rpi-01.json rpi-edge:/config/device-credentials.json
    ```
 
-3. Start it and follow the log.
+3. Start it and follow the log: `data_wiped` (if there was anything of the old device), `identity_confirmed`, then
+   `session_starting` with `confirmed: true`.
 
    ```powershell
    docker --context rpi compose up -d
    docker --context rpi compose logs -f
    ```
 
-**Replacing only the credentials** needs no restart, because the app reads the file at every sign-in. Use the `cp`
-command of step 2; if the container does not exist yet, go through a throw-away one:
-
-```powershell
-docker --context rpi create --name credentials-copy -v rpi-edge_rpi-edge-config:/config alpine
-docker --context rpi cp C:\secrets\rpi-01.json credentials-copy:/config/device-credentials.json
-docker --context rpi rm credentials-copy
-```
+Removing the volume `rpi-edge_rpi-edge-state` alone or `rpi-edge_rpi-edge-config` alone is safe too: without the seal in
+`state` everything is wiped, and without the credentials in `config` nothing is collected.
 
 Check the file without printing it (it holds the password), then delete the local copy:
 

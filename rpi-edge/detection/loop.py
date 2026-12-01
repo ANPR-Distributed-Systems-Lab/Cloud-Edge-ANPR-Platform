@@ -5,8 +5,8 @@ camera settings, and a new set of models (cloud/model_updater.py) is used from t
 frame is the fix of the GNSS module that was current when the frame was captured.
 
 The driver stops and starts the analysis with a short press of the run switch (Hold): while held, the camera is
-closed and no frame is captured; the senders go on emptying the queues. A loop that fails several times in a row
-is a fault (frame loop error, common/fault_catalog.py) until a frame goes through again.
+closed, no frame is captured and no track is recorded; the senders go on emptying the queues. A loop that fails
+several times in a row is a fault (frame loop error, common/fault_catalog.py) until a frame goes through again.
 """
 import threading
 import time

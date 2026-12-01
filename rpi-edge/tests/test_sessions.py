@@ -62,7 +62,8 @@ class Platform:
             return response(200, configuration_document(
                 deviceId=device(k), camera={"fps": 11.7},
                 batching={"detectionsBatchSize": 5, "maxBatchDelaySeconds": 1},
-                intervals={"configPollSeconds": 3, "alertsPollSeconds": 3}), {"ETag": '"1"'})
+                intervals={"configPollSeconds": 3, "alertsPollSeconds": 3, "locationSampleSeconds": 1}), {"ETag":
+                    '"1"'})
         if url.endswith("/ingest/detections"):
             self.plates += [(k, d["plate"]) for d in body["detections"]]
         return response(202, {"accepted": 1})
@@ -290,3 +291,34 @@ def test_a_frame_loop_that_cannot_start_is_a_fault(edge, monkeypatch, tmp_path):
     edge.credentials(1)
     with edge.running():
         wait(lambda: [e for e in edge.events("fault_raised") if e["code"] == "frame_loop_failed"], "no fault")
+
+
+def test_the_run_switch_stops_the_plates_and_the_track_of_the_real_session(edge, monkeypatch):
+    shared = []
+
+    def keep(*args):
+        shared.append(session.Shared(*args))
+        return shared[-1]
+
+    monkeypatch.setattr(main, "Shared", keep)
+    edge.credentials(1)
+    tracks = []
+    request = edge.platform.request
+
+    def recording(method, url, headers=None, body=None):
+        if url.endswith("/ingest/device-locations") and not edge.platform.offline:
+            tracks.extend(body["locations"])
+        return request(method, url, headers, body)
+
+    edge.platform.request = recording
+    with edge.running():
+        edge.sends(1)
+        wait(lambda: tracks, "no track")
+        shared[0].hold.toggle()
+        time.sleep(2.5)  # a batch leaves after 1 s: what was collected before has gone
+        plates, points = len(edge.platform.plates), len(tracks)
+        time.sleep(2.5)
+        assert (len(edge.platform.plates), len(tracks)) == (plates, points)
+        shared[0].hold.toggle()
+        edge.sends(1)
+        wait(lambda: len(tracks) > points, "the track does not go on")

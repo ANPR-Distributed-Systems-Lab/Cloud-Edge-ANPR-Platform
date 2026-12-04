@@ -5,28 +5,23 @@
   flex: 1 1 auto;
 }
 
-.panel {
-  flex: 1 1 auto;
-  border: 1px solid var(--app-color-border);
-  background: var(--app-color-surface);
-}
-
 .panel-header {
-  margin: 0;
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid var(--app-color-border);
-  background: var(--app-color-panel-header);
-  font-size: 1.2rem;
-  font-weight: 600;
-}
+  align-items: center;
 
-.panel-body {
-  padding: 1.5rem;
+  /* The console's "•••" menu mark; decorative, so screen readers skip it. */
+  &::after {
+    content: '•••' / '';
+    color: var(--app-color-muted);
+    letter-spacing: 0.15em;
+  }
 }
 
 .message {
   margin-block: 0 1rem;
   padding: 0.75rem 1rem;
-  border-left: 4px solid var(--app-color-error);
-  background: var(--app-color-page);
+  border: 1px solid var(--app-color-error-soft);
+  border-left: 3px solid var(--app-color-alert);
+  background: rgba(239, 59, 69, 0.06);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.05em;
 }

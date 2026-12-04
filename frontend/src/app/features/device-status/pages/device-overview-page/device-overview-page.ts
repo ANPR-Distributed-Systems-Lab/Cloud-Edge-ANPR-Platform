@@ -11,6 +11,20 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import {
+  Activity,
+  Cpu,
+  Gauge,
+  HardDrive,
+  History,
+  Inbox,
+  LucideAngularModule,
+  MemoryStick,
+  Radar,
+  Satellite,
+  Thermometer,
+  Timer,
+} from 'lucide-angular';
+import {
   DeviceResponse,
   DeviceService,
   DeviceMetric,
@@ -33,7 +47,7 @@ const POLL_INTERVAL_MS = 10_000;
  */
 @Component({
   selector: 'app-device-overview-page',
-  imports: [DatePipe, DecimalPipe, RouterLink, RouterLinkActive],
+  imports: [DatePipe, DecimalPipe, RouterLink, RouterLinkActive, LucideAngularModule],
   templateUrl: './device-overview-page.html',
   styleUrl: './device-overview-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +57,21 @@ export class DeviceOverviewPage {
   private readonly metricsService = inject(MetricsService);
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Line icons on the readouts. */
+  protected readonly icons = {
+    Activity,
+    Cpu,
+    Gauge,
+    HardDrive,
+    History,
+    Inbox,
+    MemoryStick,
+    Radar,
+    Satellite,
+    Thermometer,
+    Timer,
+  };
 
   protected readonly tab: 'status' | 'history' =
     inject(ActivatedRoute).snapshot.data['tab'] ?? 'status';

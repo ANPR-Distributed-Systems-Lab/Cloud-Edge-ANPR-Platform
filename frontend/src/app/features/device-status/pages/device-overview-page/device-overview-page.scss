@@ -5,40 +5,35 @@
   flex: 1 1 auto;
 }
 
-.panel {
-  flex: 1 1 auto;
-  border: 1px solid var(--app-color-border);
-  background: var(--app-color-surface);
-}
-
-/* The title on the left, the tabs on the right; the tabs sit on the bottom border. */
-.panel-header {
-  display: flex;
-  align-items: stretch;
-  justify-content: space-between;
-  padding: 0 1.5rem;
-  border-bottom: 1px solid var(--app-color-border);
-  background: var(--app-color-panel-header);
-
-  h1 {
-    margin: 0;
-    padding: 1rem 0;
-    font-size: 1.2rem;
-    font-weight: 600;
-  }
-}
-
+/* Tabs on the right of the panel header, then the panel menu mark. */
 .tabs {
   display: flex;
+  align-items: stretch;
 
+  /* The console's "•••" menu mark; decorative, so screen readers skip it. */
+  &::after {
+    content: '•••' / '';
+    display: flex;
+    align-items: center;
+    padding-left: 1.25rem;
+    color: var(--app-color-muted);
+    letter-spacing: 0.15em;
+  }
+
+  /* Fields of the mission bar: separated by thin vertical rules. */
   a {
     display: flex;
     align-items: center;
     min-height: 44px;
-    padding: 0 1rem;
+    padding: 0 1.25rem;
+    border-left: 1px solid var(--app-color-border);
     border-bottom: 2px solid transparent;
     color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    font-size: 1rem;
+    letter-spacing: 0.18em;
     text-decoration: none;
+    text-transform: uppercase;
 
     &:hover {
       color: var(--app-color-text);
@@ -51,66 +46,189 @@
   }
 }
 
-.panel-body {
-  padding: 1.5rem;
-}
-
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 1rem 2rem;
-  font-size: 1.1rem;
-  margin: 0;
-}
-
-dt {
-  color: var(--app-color-muted);
-}
-
-dd {
-  margin: 0;
-}
-
 h2 {
-  margin: 2rem 0 1rem;
-  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 2rem 0 0.75rem;
+  color: var(--app-color-muted);
+  font-size: 0.85rem;
   font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
 
   &:first-child {
     margin-top: 0;
   }
+
+  /* A rule runs from the heading to the edge of the panel. */
+  &::after {
+    content: '';
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--app-color-border);
+  }
+}
+
+/* Readouts: a small spaced label over a large condensed value. */
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  margin: 0;
+
+  /* Each readout draws its own frame, so a short last row leaves the grid open, not grey. */
+  > div {
+    padding: 0.9rem 1rem;
+    outline: 1px solid var(--app-color-border);
+    outline-offset: -0.5px;
+    background: rgba(4, 8, 10, 0.55);
+  }
+
+  .wide {
+    grid-column: span 2;
+  }
+
+  dt {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.35rem;
+    color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--app-color-brand);
+    font-family: var(--app-font-display);
+    font-size: 1.6rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+  }
+
+  /* The value stays on one line; the unit is a small suffix, as on the console readouts. */
+  dd {
+    white-space: nowrap;
+  }
+
+  .unit {
+    margin-left: 0.1em;
+    color: #b3bfc4;
+    font-size: 1.05rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  dd.small {
+    font-size: 1.1rem;
+  }
+
+  dd.state {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+
+    /* Status light: steady when online. */
+    &::before {
+      content: '';
+      width: 0.6rem;
+      height: 0.6rem;
+      border-radius: 50%;
+      background: var(--app-color-success);
+    }
+  }
+
+  /* An alert lights the whole readout red, the only colour the console uses. */
+  .alert {
+    box-shadow: inset 3px 0 0 var(--app-color-alert);
+
+    dd,
+    dt {
+      color: var(--app-color-alert);
+    }
+
+    dd.state::before {
+      background: var(--app-color-alert);
+      box-shadow: 0 0 8px var(--app-color-alert);
+    }
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
 }
 
 /* Wide tables scroll inside the panel instead of widening the page. */
 .table-scroll {
   overflow-x: auto;
+  border: 1px solid var(--app-color-border);
 }
 
+/* The history reads like the console's tracking table: no vertical rules, spaced headers. */
 table {
+  width: 100%;
   border-collapse: collapse;
   white-space: nowrap;
 }
 
 caption {
-  text-align: left;
-  padding-bottom: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--app-color-border);
+  background: var(--app-color-panel-header);
   color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.3em;
+  text-align: left;
+  text-transform: uppercase;
 }
 
 th,
 td {
-  padding: 0.5rem 1rem;
+  padding: 0.55rem 1rem;
   border-bottom: 1px solid var(--app-color-border);
   text-align: right;
 }
 
 thead th {
   color: var(--app-color-muted);
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
 }
 
 tbody th {
+  color: var(--app-color-muted);
+  font-family: var(--app-font-body);
   font-weight: normal;
+}
+
+td {
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+/* The newest measurement is lit, as the selected row of the console. */
+tbody tr:first-child {
+  background: var(--app-color-highlight);
+}
+
+tbody tr:hover {
+  background: var(--app-color-sidebar-hover);
 }
 
 /* The time column reads as text, the other columns as numbers. */

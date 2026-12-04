@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard, guestGuard } from './core/auth.guard';
 
 /** View 5; data.tab says whether it shows the current status or the history of the measurements. */
 const overviewPage = () =>
@@ -14,17 +15,26 @@ const configPage = () =>
   import('./features/devices/pages/device-config-page/device-config-page').then(
     (m) => m.DeviceConfigPage,
   );
+const loginPage = () =>
+  import('./features/auth/pages/login-page/login-page').then((m) => m.LoginPage);
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'device', pathMatch: 'full' },
-  { path: 'device', loadComponent: overviewPage, data: { tab: 'status' } },
-  { path: 'device/history', loadComponent: overviewPage, data: { tab: 'history' } },
-  { path: 'config', redirectTo: 'config/models', pathMatch: 'full' },
-  { path: 'config/models', loadComponent: configPage, data: { section: 'models' } },
-  { path: 'config/reading', loadComponent: configPage, data: { section: 'reading' } },
-  { path: 'config/intervals', loadComponent: configPage, data: { section: 'intervals' } },
-  { path: 'config/sending', loadComponent: configPage, data: { section: 'sending' } },
-  { path: 'config/photos', loadComponent: configPage, data: { section: 'photos' } },
-  { path: 'config/camera', loadComponent: configPage, data: { section: 'camera' } },
-  { path: '**', redirectTo: 'device' },
+  { path: 'login', loadComponent: loginPage, canActivate: [guestGuard] },
+  {
+    path: '',
+    canActivateChild: [authGuard],
+    children: [
+      { path: '', redirectTo: 'device', pathMatch: 'full' },
+      { path: 'device', loadComponent: overviewPage, data: { tab: 'status' } },
+      { path: 'device/history', loadComponent: overviewPage, data: { tab: 'history' } },
+      { path: 'config', redirectTo: 'config/models', pathMatch: 'full' },
+      { path: 'config/models', loadComponent: configPage, data: { section: 'models' } },
+      { path: 'config/reading', loadComponent: configPage, data: { section: 'reading' } },
+      { path: 'config/intervals', loadComponent: configPage, data: { section: 'intervals' } },
+      { path: 'config/sending', loadComponent: configPage, data: { section: 'sending' } },
+      { path: 'config/photos', loadComponent: configPage, data: { section: 'photos' } },
+      { path: 'config/camera', loadComponent: configPage, data: { section: 'camera' } },
+      { path: '**', redirectTo: 'device' },
+    ],
+  },
 ];

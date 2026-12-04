@@ -1,0 +1,125 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { Amplify } from 'aws-amplify';
+import { fetchAuthSession, signIn, signOut } from 'aws-amplify/auth';
+import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
+import { sharedInMemoryStorage } from 'aws-amplify/utils';
+import { AppConfigService, CognitoConfig } from './app-config.service';
+import { AuthService } from './auth.service';
+
+vi.mock('aws-amplify', () => ({ Amplify: { configure: vi.fn() } }));
+vi.mock('aws-amplify/auth', () => ({
+  fetchAuthSession: vi.fn(),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+}));
+vi.mock('aws-amplify/auth/cognito', () => ({
+  cognitoUserPoolsTokenProvider: { setKeyValueStorage: vi.fn() },
+}));
+
+describe('AuthService', () => {
+  const ids: CognitoConfig = { userPoolId: 'eu-central-1_abc', userPoolClientId: 'client-1' };
+  let auth: AuthService;
+  let router: Router;
+
+  function setUp(cognito: CognitoConfig | null): void {
+    vi.clearAllMocks();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AppConfigService, useValue: { cognito } }],
+    });
+    auth = TestBed.inject(AuthService);
+    router = TestBed.inject(Router);
+  }
+
+  describe('without Cognito (local development)', () => {
+    beforeEach(() => setUp(null));
+
+    it('is disabled and does not configure Amplify', () => {
+      auth.configure();
+
+      expect(auth.enabled).toBe(false);
+      expect(Amplify.configure).not.toHaveBeenCalled();
+    });
+
+    it('has no token and does not ask Cognito for one', async () => {
+      expect(await auth.accessToken()).toBeNull();
+      expect(fetchAuthSession).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with Cognito', () => {
+    beforeEach(() => setUp(ids));
+
+    it('keeps the tokens in memory, set after configure because configure resets the storage', () => {
+      auth.configure();
+
+      expect(Amplify.configure).toHaveBeenCalledWith({ Auth: { Cognito: ids } });
+      expect(cognitoUserPoolsTokenProvider.setKeyValueStorage).toHaveBeenCalledWith(
+        sharedInMemoryStorage,
+      );
+      const configured = vi.mocked(Amplify.configure).mock.invocationCallOrder[0];
+      const storageSet = vi.mocked(cognitoUserPoolsTokenProvider.setKeyValueStorage).mock
+        .invocationCallOrder[0];
+      expect(storageSet).toBeGreaterThan(configured);
+    });
+
+    it('is signed in after a completed sign-in and signed out after sign-out', async () => {
+      vi.mocked(signIn).mockResolvedValue({
+        isSignedIn: true,
+        nextStep: { signInStep: 'DONE' },
+      });
+
+      await auth.signIn('anna', 'secret');
+      expect(signIn).toHaveBeenCalledWith({ username: 'anna', password: 'secret' });
+      expect(auth.signedIn()).toBe(true);
+
+      await auth.signOut();
+      expect(signOut).toHaveBeenCalled();
+      expect(auth.signedIn()).toBe(false);
+    });
+
+    it('stays signed out when Cognito asks for a further step', async () => {
+      vi.mocked(signIn).mockResolvedValue({
+        isSignedIn: false,
+        nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED' },
+      } as Awaited<ReturnType<typeof signIn>>);
+
+      await expect(auth.signIn('anna', 'secret')).rejects.toThrow(
+        'Sign-in needs a further step: CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED.',
+      );
+      expect(auth.signedIn()).toBe(false);
+    });
+
+    it('returns the access token and passes on a forced refresh', async () => {
+      vi.mocked(fetchAuthSession).mockResolvedValue({
+        tokens: { accessToken: { toString: () => 'access-1', payload: {} } },
+      });
+
+      expect(await auth.accessToken(true)).toBe('access-1');
+      expect(fetchAuthSession).toHaveBeenCalledWith({ forceRefresh: true });
+    });
+
+    it('sends the user to sign-in, back to the same page, when the session has ended', async () => {
+      vi.mocked(signIn).mockResolvedValue({ isSignedIn: true, nextStep: { signInStep: 'DONE' } });
+      await auth.signIn('anna', 'secret');
+      vi.mocked(fetchAuthSession).mockResolvedValue({});
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/device/history');
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      expect(await auth.accessToken()).toBeNull();
+
+      expect(auth.signedIn()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith(['/login'], {
+        queryParams: { returnUrl: '/device/history' },
+      });
+    });
+
+    it('does not navigate when nobody was signed in', async () => {
+      vi.mocked(fetchAuthSession).mockResolvedValue({});
+      const navigate = vi.spyOn(router, 'navigate');
+
+      expect(await auth.accessToken()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+});

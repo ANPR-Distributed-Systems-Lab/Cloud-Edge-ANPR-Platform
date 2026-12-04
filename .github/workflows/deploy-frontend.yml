@@ -1,0 +1,136 @@
+name: Deploy frontend
+
+# Manual trigger for now: Actions -> "Deploy frontend" -> Run workflow (choose the branch to build).
+# Publishes the built web dashboard to the S3 bucket served by CloudFront
+# (infrastructure/envs/dev/frontend.tf).
+on:
+  workflow_dispatch:
+
+# One deploy at a time, whatever the branch: there is a single bucket. A running deploy is never
+# cancelled halfway, which would leave old and new files mixed.
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: eu-central-1
+
+defaults:
+  run:
+    working-directory: frontend
+
+jobs:
+  # ---------------------------------------------------------------- 1. tests
+  # The deploy can run from any branch, so the tests run here as well, without AWS access.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # The API client generator (openapi-generator-cli) is a Java program.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test -- --watch=false
+
+      - name: Check formatting
+        run: npx prettier --check "src/**/*.{ts,html,scss}"
+
+  # ---------------------------------------------------------------- 2. build
+  # Also without AWS access: npm install scripts never run next to the deploy credentials.
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # An empty upload must fail the run: the deploy's sync --delete would empty the bucket.
+      - uses: actions/upload-artifact@v6
+        with:
+          name: frontend
+          path: frontend/dist/anpr-frontend/browser
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---------------------------------------------------------------- 3. deploy
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The "dev" GitHub environment is part of the identity AWS checks (see the role's trust policy)
+    # and holds the variables set from the Terraform outputs.
+    environment: dev
+    permissions:
+      id-token: write # lets the job request the OIDC token
+      contents: read
+    steps:
+      # No checkout: only the built files are needed. They land in frontend/dist.
+      - uses: actions/download-artifact@v6
+        with:
+          name: frontend
+          path: frontend/dist
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_FRONTEND_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # The order keeps the site working throughout: new files first, then the index.html that
+      # points to them, and only then the old files are removed.
+      # Hashed file names change with the content, so these files can be cached for a year.
+      - name: Upload new files
+        run: |
+          aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET_NAME }}" \
+            --exclude index.html \
+            --cache-control "public, max-age=31536000, immutable"
+
+      # index.html keeps its name, so browsers and CloudFront must check it on every use.
+      - name: Upload index.html
+        run: |
+          aws s3 cp dist/index.html "s3://${{ vars.FRONTEND_BUCKET_NAME }}/index.html" \
+            --cache-control "no-cache"
+
+      - name: Remove files of earlier builds
+        run: aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET_NAME }}" --delete --exclude index.html
+
+      # Drops the copies CloudFront keeps, so the new version is served at once. "/*" counts as one
+      # path (the first 1000 paths a month are free).
+      - name: Invalidate the CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.FRONTEND_DISTRIBUTION_ID }}" \
+            --paths "/*"

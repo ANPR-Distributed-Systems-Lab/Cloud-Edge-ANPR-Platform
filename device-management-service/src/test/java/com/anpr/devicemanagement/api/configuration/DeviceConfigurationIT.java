@@ -65,6 +65,17 @@ class DeviceConfigurationIT extends ApiTestSupport {
     }
 
     @Test
+    void theETagOfAnotherDeviceAtTheSameVersionGivesTheConfiguration() throws Exception {
+        PersonWithDevice former = createPersonWithDevice();
+        PersonWithDevice owner = createPersonWithDevice();
+
+        mockMvc.perform(get("/api/v1/device/config").with(device(owner.deviceId()))
+                        .header("If-None-Match", etagOf(former)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deviceId").value(owner.deviceId().toString()));
+    }
+
+    @Test
     void theOwnerReplacesTheConfigurationAndTheDeviceSeesTheNewVersion() throws Exception {
         PersonWithDevice owner = createPersonWithDevice();
         String oldEtag = etagOf(owner);
@@ -76,7 +87,7 @@ class DeviceConfigurationIT extends ApiTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value(version + 1))
                 .andExpect(jsonPath("$.intervals.metricsSeconds").value(15))
-                .andExpect(header().string("ETag", "\"" + (version + 1) + "\""));
+                .andExpect(header().string("ETag", "\"" + owner.deviceId() + "-" + (version + 1) + "\""));
 
         mockMvc.perform(get("/api/v1/device/config").with(device(owner.deviceId())).header("If-None-Match", oldEtag))
                 .andExpect(status().isOk())
@@ -203,7 +214,8 @@ class DeviceConfigurationIT extends ApiTestSupport {
     }
 
     private long versionOf(PersonWithDevice owner) throws Exception {
-        return Long.parseLong(etagOf(owner).replace("\"", ""));
+        String etag = etagOf(owner).replace("\"", "");
+        return Long.parseLong(etag.substring(owner.deviceId().toString().length() + 1));
     }
 
     private static String updateRequest(long version, int metricsSeconds) {

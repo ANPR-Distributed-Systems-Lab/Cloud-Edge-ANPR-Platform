@@ -11,6 +11,7 @@ LOCATIONS_PATH = "/api/v1/ingest/device-locations"
 METRICS_PATH = "/api/v1/device/metrics"
 IMAGE_URLS_PATH = "/api/v1/images/presigned-urls"
 DEFAULT_GPS_BAUD = 115200  # the default of the Waveshare LC76G
+OUTBOX, FRAMES = "outbox", "frames"  # under STATE_DIR
 
 
 class EnvironmentIncomplete(ValueError):
@@ -64,6 +65,16 @@ class Environment:
     def credentials_file(self) -> Path:
         """Username and password of the device account, placed on the device at pairing (DETECTION.md)."""
         return self.config_dir / "device-credentials.json"
+
+    @property
+    def outbox_dir(self) -> Path:
+        """The queues of what is to be sent."""
+        return self.state_dir / OUTBOX
+
+    @property
+    def frames_dir(self) -> Path:
+        """The photos waiting to be uploaded."""
+        return self.state_dir / FRAMES
 
     @property
     def signs_in(self) -> bool:

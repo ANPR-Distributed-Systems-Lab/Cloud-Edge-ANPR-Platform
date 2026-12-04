@@ -65,7 +65,7 @@ def test_creates_the_device_writes_the_file_and_never_prints_the_password(enviro
 
     printed = capsys.readouterr()
     assert sent_password(fake_api) not in printed.out + printed.err
-    for shown in (DEVICE_ID, ACCOUNT_ID, "rpi-01", str(out.resolve()), "docker compose cp", "/config/device-credentials.json"):
+    for shown in (DEVICE_ID, ACCOUNT_ID, "rpi-01", str(out.resolve()), "docker --context rpi compose cp", "/config/device-credentials.json"):
         assert shown in printed.out
 
 

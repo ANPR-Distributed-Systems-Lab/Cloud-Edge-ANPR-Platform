@@ -69,7 +69,8 @@ class FrameSaver:
         part = path.with_name(path.name + ".part")
         part.write_bytes(self.encode(frame, photos))
         part.replace(path)
-        self.images.add([ImageJob(frame_id, frame.captured_at, path)])
+        if not self.images.add([ImageJob(frame_id, frame.captured_at, path)]):
+            path.unlink(missing_ok=True)
 
 
 def encode_jpeg(frame: Frame, photos: PhotosConfiguration) -> bytes:

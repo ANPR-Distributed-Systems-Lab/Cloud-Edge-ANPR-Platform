@@ -1,7 +1,8 @@
 """Records the track of the device: a point of the GNSS module every intervals.locationSampleSeconds, moving or not.
 
 The track goes to its own queue and stream (POST /api/v1/ingest/device-locations), independent of the detections.
-Without a fresh fix nothing is recorded: the platform refuses a point without a position.
+Without a fresh fix nothing is recorded: the platform refuses a point without a position. Nothing is recorded either
+while the driver has stopped the detection (loop.Hold): where the device was meanwhile is not known afterwards.
 """
 import threading
 from collections.abc import Callable
@@ -20,11 +21,14 @@ POLL_SECONDS = 1.0
 
 class LocationRecorder:
     def __init__(self, source: LocationSource, queue: PersistentQueue[LocationPoint],
-                 configuration: ConfigurationStore, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+                 configuration: ConfigurationStore, is_held: Callable[[], bool] = lambda: False,
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self.source = source
         self.queue = queue
         self.configuration = configuration
+        self.is_held = is_held
         self.clock = clock
+        self._held_until: datetime | None = None  # a fix from before it was received while the detection was stopped
         self._last: Fix | None = None  # the fix of the last recorded point
 
     def run(self, stop: threading.Event) -> None:
@@ -33,6 +37,9 @@ class LocationRecorder:
 
     def record_once(self) -> bool:
         """Records the latest fix when its time has come. Returns whether a point was recorded."""
+        if self.is_held():
+            self._held_until = self.clock()
+            return False
         configuration = self.configuration.current
         fix = self.source.latest_fix()
         if configuration is None or fix is None:
@@ -46,6 +53,8 @@ class LocationRecorder:
 
     def _is_due(self, fix: Fix, sample_seconds: float) -> bool:
         if (self.clock() - fix.received_at).total_seconds() > FRESH_FIX_SECONDS:
+            return False
+        if self._held_until is not None and fix.received_at <= self._held_until:
             return False
         if self._last is None:
             return True

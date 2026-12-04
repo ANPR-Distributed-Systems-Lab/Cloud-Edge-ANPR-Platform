@@ -87,7 +87,9 @@ here.
   defaults against it).
 - The resolution is fixed at 4056x3040, so `camera.fps` is at most 11.7. `exposureUs` and `maxExposureUs` are at
   most 80 ms: an exposure must end before the next frame starts, and the sensor runs at 10 fps or faster.
-- `ETag` is the quoted version (`"3"`) and `If-None-Match` is compared weakly (RFC 9110).
+- `ETag` is the quoted device and version (`"<deviceId>-3"`): every device starts at version 1, so the version alone
+  would answer 304 to a device that still holds the configuration of another one. `If-None-Match` is compared weakly
+  (RFC 9110).
 
 ## 4. Online state
 
@@ -135,7 +137,7 @@ by themselves, and detections stay with the account they belonged to.
   as `requestId` of errors, and the device events carry it as the attribute `traceId`.
 - When the trace id is the client's, every line of the request also carries `gatewayRequestId`, the request id of
   API Gateway: its access logs know only that id, so this field joins them with the logs of the service. The ingest
-  Lambda logs the same field; operations-service does not yet.
+  Lambda and operations-service log the same field.
 - Passwords are never logged or returned. Ids (device, account, event) are logged as fields.
 
 ## 7. Code layout

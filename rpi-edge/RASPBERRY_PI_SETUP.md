@@ -120,6 +120,28 @@ sudo usermod -aG docker <user>
 > expands to `root`, so the group gets added to root instead of your
 > account, and you'll keep getting `permission denied` on `docker run`.
 
+Install `systemd-resolved` so the container follows the DNS of whatever
+network the Pi is on:
+
+```bash
+sudo mkdir -p /etc/systemd/resolved.conf.d
+printf '[Resolve]\nMulticastDNS=no\nLLMNR=no\n' | sudo tee /etc/systemd/resolved.conf.d/anpr.conf
+sudo apt install -y systemd-resolved
+```
+
+Docker copies the host's `/etc/resolv.conf` into the container once, when the
+container starts, and never updates it. Without a local resolver the container
+keeps the DNS server of the network it started on (e.g. the PC hotspot's
+`192.168.137.1`) and every cloud call fails with `ConnectionError` after a
+switch to another Wi-Fi (a phone hotspot, which on Android also gets a new
+subnet each time it is turned on). With `systemd-resolved` the copied address
+is `127.0.0.53` (the container uses the host network), and NetworkManager
+hands each network's DNS to it. mDNS and LLMNR stay off because `avahi-daemon`
+already answers for `anpr-rpi.local`. The reboot below is needed: until then
+resolved is not on D-Bus, receives no DNS servers and the Pi resolves no names.
+Check after it: `resolvectl status wlan0` lists the network's DNS server and
+`docker exec <container> cat /etc/resolv.conf` shows `nameserver 127.0.0.53`.
+
 The group change needs a fresh session — a full reboot is the safest bet:
 
 ```bash
@@ -504,6 +526,12 @@ docker exec <container> python3 -c "import socket; print(socket.gethostbyname('p
 
 If that fails, the issue is in routing/NAT on the Pi side (e.g. missing
 `ip_forward`), not in the project itself.
+
+**Cloud calls fail with `ConnectionError` after switching Wi-Fi, and work
+again after going back (or after a restart of the container).** The container
+still has the DNS server of the previous network:
+`docker exec <container> cat /etc/resolv.conf` shows an address other than
+`127.0.0.53`. Install `systemd-resolved` (step 4) and reboot.
 
 **`gpiozero.exc.BadPinFactory: Unable to load any default pin factory!`**
 No low-level GPIO backend is installed (`lgpio`, `RPi.GPIO`, `pigpio`) — see

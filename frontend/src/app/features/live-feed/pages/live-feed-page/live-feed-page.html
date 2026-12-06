@@ -1,0 +1,65 @@
+<section class="panel">
+  <div class="panel-header">
+    <h1 tabindex="-1"><span class="eyebrow" aria-hidden="true">Monitoring</span>Live feed</h1>
+    @if (updatedAt(); as updatedAt) {
+      <p class="updated">Updated {{ updatedAt | date: 'mediumTime' }}</p>
+    }
+  </div>
+
+  <div class="panel-body">
+    @if (error() !== null) {
+      <p class="failure">
+        @if (error()) {
+          {{ error() }}
+        }
+        <button type="button" (click)="load()">Try again</button>
+      </p>
+    }
+
+    @if (loading()) {
+      <p class="loading" role="status">Loading…</p>
+    } @else {
+      <h2>Device</h2>
+      @if (device(); as device) {
+        <dl class="readouts">
+          <div>
+            <dt>Last position</dt>
+            <dd class="small">
+              {{ device.lastPosition.lat | number: '1.5-5' }},
+              {{ device.lastPosition.lon | number: '1.5-5' }}
+            </dd>
+          </div>
+          <div>
+            <dt>Last seen</dt>
+            <dd class="small">{{ device.lastSeenAt | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Route</dt>
+            <dd>
+              {{ device.track.length }}<span class="unit">points / {{ windowMinutes }} min</span>
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <p class="empty">The device has not reported its position yet.</p>
+      }
+
+      <div class="monitor">
+        <section>
+          <h2>Map</h2>
+          <app-live-feed-map
+            [device]="device()"
+            [detections]="detections()"
+            [selected]="selected()"
+            [windowMinutes]="windowMinutes"
+          />
+        </section>
+
+        <section>
+          <h2>Detections</h2>
+          <app-detection-table [detections]="detections()" (selected)="selected.set($event)" />
+        </section>
+      </div>
+    }
+  </div>
+</section>

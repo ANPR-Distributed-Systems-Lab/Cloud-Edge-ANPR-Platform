@@ -10,6 +10,36 @@
     <button
       type="button"
       class="group"
+      [attr.aria-expanded]="detectionsOpen()"
+      (click)="detectionsOpen.set(!detectionsOpen())"
+    >
+      Detections
+      <span aria-hidden="true">{{ detectionsOpen() ? '▾' : '‹' }}</span>
+    </button>
+    @if (detectionsOpen()) {
+      <ul>
+        <li>
+          <a
+            routerLink="/live-feed"
+            routerLinkActive="active"
+            #liveFeed="routerLinkActive"
+            ariaCurrentWhenActive="page"
+          >
+            <lucide-icon
+              [img]="liveFeed.isActive ? icons.FolderOpen : icons.Folder"
+              [size]="18"
+              [strokeWidth]="1.25"
+              aria-hidden="true"
+            />
+            Live feed
+          </a>
+        </li>
+      </ul>
+    }
+
+    <button
+      type="button"
+      class="group"
       [attr.aria-expanded]="deviceOpen()"
       (click)="deviceOpen.set(!deviceOpen())"
     >

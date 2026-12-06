@@ -7,7 +7,9 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "generate:api": "openapi-generator-cli generate -i ../device-management-service/device-management-api.yaml -g typescript-angular -o src/app/api/generated/device-management --additional-properties=providedIn=root,stringEnums=true",
+    "generate:api": "npm run generate:api:device-management && npm run generate:api:operations",
+    "generate:api:device-management": "openapi-generator-cli generate -i ../device-management-service/device-management-api.yaml -g typescript-angular -o src/app/api/generated/device-management --additional-properties=providedIn=root,stringEnums=true",
+    "generate:api:operations": "openapi-generator-cli generate -i ../operations-service/operations-api.yaml -g typescript-angular -o src/app/api/generated/operations --additional-properties=providedIn=root,stringEnums=true",
     "prestart": "npm run generate:api",
     "prebuild": "npm run generate:api",
     "pretest": "npm run generate:api"
@@ -21,6 +23,7 @@
     "@angular/forms": "^21.2.0",
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
+    "leaflet": "^1.9.4",
     "lucide-angular": "^1.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
@@ -30,6 +33,7 @@
     "@angular/cli": "^21.2.27",
     "@angular/compiler-cli": "^21.2.0",
     "@openapitools/openapi-generator-cli": "^2.42.0",
+    "@types/leaflet": "^1.9.23",
     "jsdom": "^28.0.0",
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",

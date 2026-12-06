@@ -7,7 +7,9 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "generate:api": "openapi-generator-cli generate -i ../device-management-service/device-management-api.yaml -g typescript-angular -o src/app/api/generated/device-management --additional-properties=providedIn=root,stringEnums=true",
+    "generate:api": "npm run generate:api:device-management && npm run generate:api:operations",
+    "generate:api:device-management": "openapi-generator-cli generate -i ../device-management-service/device-management-api.yaml -g typescript-angular -o src/app/api/generated/device-management --additional-properties=providedIn=root,stringEnums=true",
+    "generate:api:operations": "openapi-generator-cli generate -i ../operations-service/operations-api.yaml -g typescript-angular -o src/app/api/generated/operations --additional-properties=providedIn=root,stringEnums=true",
     "prestart": "npm run generate:api",
     "prebuild": "npm run generate:api",
     "pretest": "npm run generate:api"

@@ -21,3 +21,8 @@ export function errorMessage(error: HttpErrorResponse): string {
     error.error?.requestId ?? error.headers?.get('X-Trace-Id') ?? undefined;
   return 'Something went wrong on our side.' + (requestId ? ` Request id: ${requestId}` : '');
 }
+
+/** Errors that may pass by themselves (no connection, 5xx): trying again later makes sense. */
+export function isTransient(error: HttpErrorResponse): boolean {
+  return error.status === 0 || error.status >= 500;
+}

@@ -26,6 +26,11 @@
         <button type="button" (click)="load()">Try again</button>
       </p>
     } @else if (tab === 'history') {
+      @if (metricsStale() && metricsUpdatedAt(); as updatedAt) {
+        <p class="stale" role="status">
+          Connection lost. Data from {{ updatedAt | date: 'mediumTime' }}
+        </p>
+      }
       @if (history().length > 0) {
         <div class="table-scroll">
           <table>
@@ -60,53 +65,80 @@
                   <td>{{ metric.queues.imagesPending }}</td>
                   <td>{{ metric.diskFreeMb | number }}</td>
                   <td>{{ metric.uptimeSeconds / 3600 | number: '1.0-1' }}</td>
-                  <td>{{ metric.gps.fix }} ({{ metric.gps.satellites }})</td>
+                  <td>{{ gpsFixLabels[metric.gps.fix] }} ({{ metric.gps.satellites }})</td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+      } @else if (metricsStale() && !metricsUpdatedAt()) {
+        <p class="empty" role="status">Cannot reach the server. Trying again every 10 seconds.</p>
       } @else {
         <p class="empty">The device has not reported any measurements in the last 7 days.</p>
       }
-    } @else if (device(); as device) {
+    } @else {
       <h2>Connection</h2>
-      <dl class="readouts">
-        <div>
-          <dt>Name</dt>
-          <dd>{{ device.username }}</dd>
-        </div>
-        <div [class.alert]="!device.online">
-          <dt>
-            <lucide-icon
-              [img]="icons.Radar"
-              [size]="14"
-              [strokeWidth]="1.5"
-              aria-hidden="true"
-            />State
-          </dt>
-          <dd class="state">{{ device.online ? 'Online' : 'Offline' }}</dd>
-        </div>
-        <div>
-          <dt>
-            <lucide-icon
-              [img]="icons.Activity"
-              [size]="14"
-              [strokeWidth]="1.5"
-              aria-hidden="true"
-            />Last report
-          </dt>
-          <dd class="small">
-            {{ device.lastMetricsAt ? (device.lastMetricsAt | date: 'medium') : 'never' }}
-          </dd>
-        </div>
-        <div>
-          <dt>Paired since</dt>
-          <dd class="small">{{ device.createdAt | date: 'medium' }}</dd>
-        </div>
-      </dl>
+      @if (device(); as device) {
+        @if (deviceStale() && deviceUpdatedAt(); as updatedAt) {
+          <p class="stale" role="status">
+            Connection lost. Data from {{ updatedAt | date: 'mediumTime' }}
+          </p>
+        }
+        <dl class="readouts">
+          <div>
+            <dt>Name</dt>
+            <dd>{{ device.username }}</dd>
+          </div>
+          <div [class.alert]="!device.online">
+            <dt>
+              <lucide-icon
+                [img]="icons.Radar"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />State
+            </dt>
+            <dd class="state">{{ device.online ? 'Online' : 'Offline' }}</dd>
+          </div>
+          <div>
+            <dt>
+              <lucide-icon
+                [img]="icons.Activity"
+                [size]="14"
+                [strokeWidth]="1.5"
+                aria-hidden="true"
+              />Last report
+            </dt>
+            <dd class="small">
+              {{ device.lastMetricsAt ? (device.lastMetricsAt | date: 'medium') : 'never' }}
+            </dd>
+          </div>
+          <div>
+            <dt>Paired since</dt>
+            <dd class="small">{{ device.createdAt | date: 'medium' }}</dd>
+          </div>
+        </dl>
+      } @else {
+        <p class="empty" role="status">Cannot reach the server. Trying again every 10 seconds.</p>
+      }
 
-      <h2>Current state</h2>
+      <h2>
+        @if (device()?.online) {
+          Current state
+        } @else {
+          <span>
+            Last known state
+            @if (latest(); as latest) {
+              ({{ latest.recordedAt | date: 'MMM d, h:mm a' }})
+            }
+          </span>
+        }
+      </h2>
+      @if (metricsStale() && metricsUpdatedAt(); as updatedAt) {
+        <p class="stale" role="status">
+          Connection lost. Data from {{ updatedAt | date: 'mediumTime' }}
+        </p>
+      }
       @if (latest(); as latest) {
         <dl class="readouts">
           <div>
@@ -200,7 +232,8 @@
               />GPS
             </dt>
             <dd>
-              {{ latest.gps.fix }}<span class="unit">, {{ latest.gps.satellites }} satellites</span>
+              {{ gpsFixLabels[latest.gps.fix]
+              }}<span class="unit">, {{ latest.gps.satellites }} satellites</span>
             </dd>
           </div>
           <div>
@@ -215,6 +248,8 @@
             <dd class="small">{{ latest.recordedAt | date: 'medium' }}</dd>
           </div>
         </dl>
+      } @else if (metricsStale() && !metricsUpdatedAt()) {
+        <p class="empty" role="status">Cannot reach the server. Trying again every 10 seconds.</p>
       } @else {
         <p class="empty">The device has not reported any measurements in the last 7 days.</p>
       }

@@ -1,12 +1,13 @@
 import {
   HttpClient,
+  HttpContext,
   HttpErrorResponse,
   provideHttpClient,
   withInterceptors,
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { errorInterceptor } from './error.interceptor';
+import { errorInterceptor, QUIET_TRANSIENT_ERRORS } from './error.interceptor';
 import { NotificationService } from './notification.service';
 
 describe('errorInterceptor', () => {
@@ -77,5 +78,35 @@ describe('errorInterceptor', () => {
 
     expect(notifications.notice()?.text).toContain('req-1');
     expect(received?.status).toBe(500);
+  });
+
+  describe('with QUIET_TRANSIENT_ERRORS', () => {
+    beforeEach(() => {
+      answer(200);
+      client
+        .get('/api/quiet', { context: new HttpContext().set(QUIET_TRANSIENT_ERRORS, true) })
+        .subscribe({ error: (error: HttpErrorResponse) => (received = error) });
+    });
+
+    it('stays silent about a lost connection, but passes the error on', () => {
+      http.expectOne('/api/quiet').error(new ProgressEvent('error'));
+
+      expect(notifications.notice()).toBeNull();
+      expect(received?.status).toBe(0);
+    });
+
+    it('stays silent about a 5xx, but passes the error on', () => {
+      http.expectOne('/api/quiet').flush({}, { status: 503, statusText: 'x' });
+
+      expect(notifications.notice()).toBeNull();
+      expect(received?.status).toBe(503);
+    });
+
+    it.each([401, 403])('still tells about a %i', (status) => {
+      http.expectOne('/api/quiet').flush({}, { status, statusText: 'x' });
+
+      expect(notifications.notice()).not.toBeNull();
+      expect(received?.status).toBe(status);
+    });
   });
 });

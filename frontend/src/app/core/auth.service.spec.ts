@@ -3,7 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { Amplify } from 'aws-amplify';
 import { fetchAuthSession, signIn, signOut } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
-import { sharedInMemoryStorage } from 'aws-amplify/utils';
+import { sessionStorage as amplifySessionStorage } from 'aws-amplify/utils';
 import { AppConfigService, CognitoConfig } from './app-config.service';
 import { AuthService } from './auth.service';
 
@@ -34,11 +34,12 @@ describe('AuthService', () => {
   describe('without Cognito (local development)', () => {
     beforeEach(() => setUp(null));
 
-    it('is disabled and does not configure Amplify', () => {
-      auth.configure();
+    it('is disabled and neither configures Amplify nor looks for a session', async () => {
+      await auth.configure();
 
       expect(auth.enabled).toBe(false);
       expect(Amplify.configure).not.toHaveBeenCalled();
+      expect(fetchAuthSession).not.toHaveBeenCalled();
     });
 
     it('has no token and does not ask Cognito for one', async () => {
@@ -50,17 +51,49 @@ describe('AuthService', () => {
   describe('with Cognito', () => {
     beforeEach(() => setUp(ids));
 
-    it('keeps the tokens in memory, set after configure because configure resets the storage', () => {
-      auth.configure();
+    it('keeps the tokens in the session storage of the tab, set after configure because configure resets the storage', async () => {
+      vi.mocked(fetchAuthSession).mockResolvedValue({});
+      await auth.configure();
 
       expect(Amplify.configure).toHaveBeenCalledWith({ Auth: { Cognito: ids } });
       expect(cognitoUserPoolsTokenProvider.setKeyValueStorage).toHaveBeenCalledWith(
-        sharedInMemoryStorage,
+        amplifySessionStorage,
       );
       const configured = vi.mocked(Amplify.configure).mock.invocationCallOrder[0];
       const storageSet = vi.mocked(cognitoUserPoolsTokenProvider.setKeyValueStorage).mock
         .invocationCallOrder[0];
       expect(storageSet).toBeGreaterThan(configured);
+    });
+
+    it('starts signed in when the tab still holds a session, as after a page reload', async () => {
+      vi.mocked(fetchAuthSession).mockResolvedValue({
+        tokens: { accessToken: { toString: () => 'access-1', payload: {} } },
+      });
+
+      await auth.configure();
+
+      expect(auth.signedIn()).toBe(true);
+      // The session is read after the storage is set, or Amplify would look in the wrong place.
+      const storageSet = vi.mocked(cognitoUserPoolsTokenProvider.setKeyValueStorage).mock
+        .invocationCallOrder[0];
+      const sessionRead = vi.mocked(fetchAuthSession).mock.invocationCallOrder[0];
+      expect(sessionRead).toBeGreaterThan(storageSet);
+    });
+
+    it('starts signed out when the tab holds no session', async () => {
+      vi.mocked(fetchAuthSession).mockResolvedValue({});
+
+      await auth.configure();
+
+      expect(auth.signedIn()).toBe(false);
+    });
+
+    it('starts signed out when the session cannot be checked', async () => {
+      vi.mocked(fetchAuthSession).mockRejectedValue(new Error('NetworkError'));
+
+      await expect(auth.configure()).resolves.toBeUndefined();
+
+      expect(auth.signedIn()).toBe(false);
     });
 
     it('is signed in after a completed sign-in and signed out after sign-out', async () => {

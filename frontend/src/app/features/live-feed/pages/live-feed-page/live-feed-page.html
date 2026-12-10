@@ -16,9 +16,19 @@
       </p>
     }
 
+    @if (stale()) {
+      @if (updatedAt(); as updatedAt) {
+        <p class="stale" role="status">
+          Connection lost. Data from {{ updatedAt | date: 'mediumTime' }}
+        </p>
+      } @else {
+        <p class="empty" role="status">Cannot reach the server. Trying again every 5 seconds.</p>
+      }
+    }
+
     @if (loading()) {
       <p class="loading" role="status">Loading…</p>
-    } @else {
+    } @else if (!stale() || updatedAt()) {
       <h2>Device</h2>
       @if (device(); as device) {
         <dl class="readouts">

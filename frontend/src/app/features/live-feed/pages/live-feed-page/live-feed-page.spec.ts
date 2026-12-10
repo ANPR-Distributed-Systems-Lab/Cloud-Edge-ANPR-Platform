@@ -49,6 +49,9 @@ function page(
   return { detections, nextCursor, hasMore, devices: [DEVICE] };
 }
 
+/** A failure that may pass by itself: no connection, or an error of the server. */
+type Transient = 'network' | 503;
+
 function problem(status: number, code: string) {
   return { type: 'about:blank', title: 'x', status, code, requestId: 'req-1' };
 }
@@ -96,6 +99,18 @@ describe('LiveFeedPage', () => {
   /** The one feed request waiting now; fails if there is none or more than one. */
   function feedRequest(): TestRequest {
     return http.expectOne((request) => request.url === URL);
+  }
+
+  function fail(request: TestRequest, failure: Transient): void {
+    if (failure === 'network') {
+      request.error(new ProgressEvent('error'));
+    } else {
+      request.flush(problem(503, 'SERVICE_UNAVAILABLE'), { status: 503, statusText: 'x' });
+    }
+  }
+
+  function staleNote(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('.stale');
   }
 
   function plates(): string[] {
@@ -148,11 +163,21 @@ describe('LiveFeedPage', () => {
     expect(plates()).toEqual(['BBB222', 'AAA111']);
   });
 
-  it('does not send a new poll while the previous one is still waiting', async () => {
-    // Three ticks pass without an answer to the first poll.
-    await vi.advanceTimersByTimeAsync(15_000);
+  it('gives up on a poll that hangs for 4 seconds and sends the next one on time', async () => {
+    const first = feedRequest();
 
-    expect(http.match((request) => request.url === URL).length).toBe(1);
+    await vi.advanceTimersByTimeAsync(4_000);
+    // The answer comes from a timer, so Angular renders it in the next animation frame.
+    await vi.advanceTimersByTimeAsync(16);
+    await render();
+    expect(first.cancelled).toBe(true);
+    expect(text()).toContain('Cannot reach the server. Trying again every 5 seconds.');
+
+    await vi.advanceTimersByTimeAsync(1_000 - 16);
+    feedRequest().flush(page([detection('AAA111')], 'c1'));
+    await render();
+    expect(plates()).toEqual(['AAA111']);
+    expect(text()).not.toContain('Cannot reach the server');
   });
 
   it('says so when the device has not reported its position and nothing was detected', async () => {
@@ -161,6 +186,20 @@ describe('LiveFeedPage', () => {
 
     expect(text()).toContain('has not reported its position yet');
     expect(text()).toContain('No detections yet');
+  });
+
+  it('cancels the poll in flight when the tab is hidden', async () => {
+    const first = feedRequest();
+
+    setHidden(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(first.cancelled).toBe(true);
+
+    setHidden(false);
+    await vi.advanceTimersByTimeAsync(0);
+    feedRequest().flush(page([detection('AAA111')], 'c1'));
+    await render();
+    expect(plates()).toEqual(['AAA111']);
   });
 
   it('stops polling in a hidden tab and polls at once when the tab is shown again', async () => {
@@ -198,19 +237,90 @@ describe('LiveFeedPage', () => {
     expect(text()).not.toContain('lost its place');
   });
 
-  it('shows a server error once, with its request id, and stops polling', async () => {
-    const error = vi.spyOn(notifications, 'error');
-    feedRequest().flush(problem(500, 'INTERNAL_ERROR'), { status: 500, statusText: 'x' });
+  it.each<Transient>(['network', 503])(
+    'keeps the data with a note after a %s error and goes on from the same cursor once it recovers',
+    async (failure) => {
+      feedRequest().flush(page([detection('AAA111')], 'c1'));
+      await render();
+      const error = vi.spyOn(notifications, 'error');
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      fail(feedRequest(), failure);
+      await render();
+
+      expect(plates()).toEqual(['AAA111']);
+      expect(text()).toContain('52.23297, 21.02800');
+      expect(staleNote()?.textContent).toContain('Connection lost. Data from');
+      expect(text()).not.toContain('Try again');
+
+      // A second failed poll: the notice of the interceptor stays away.
+      await vi.advanceTimersByTimeAsync(5_000);
+      const retry = feedRequest();
+      expect(retry.request.params.get('cursor')).toBe('c1');
+      fail(retry, failure);
+      await render();
+      expect(error).not.toHaveBeenCalled();
+      expect(notifications.notice()).toBeNull();
+
+      // Back again: no detection is lost, the poll goes on from where the last good one ended.
+      await vi.advanceTimersByTimeAsync(5_000);
+      const recovered = feedRequest();
+      expect(recovered.request.params.get('cursor')).toBe('c1');
+      recovered.flush(page([detection('BBB222')], 'c2'));
+      await render();
+      expect(plates()).toEqual(['BBB222', 'AAA111']);
+      expect(staleNote()).toBeNull();
+    },
+  );
+
+  it('tells that the server cannot be reached when nothing has loaded yet, and polls on', async () => {
+    fail(feedRequest(), 'network');
     await render();
 
-    expect(error).toHaveBeenCalledTimes(1);
-    expect(notifications.notice()?.text).toContain('req-1');
-    expect(text()).not.toContain('could not be loaded');
-    expect(text()).toContain('Try again');
+    expect(text()).not.toContain('Loading');
+    expect(text()).toContain('Cannot reach the server. Trying again every 5 seconds.');
+    expect(text()).not.toContain('has not reported its position yet');
+    expect(text()).not.toContain('Try again');
 
-    await vi.advanceTimersByTimeAsync(15_000);
-    http.expectNone((request) => request.url === URL);
+    await vi.advanceTimersByTimeAsync(5_000);
+    feedRequest().flush(page([detection('AAA111')], 'c1'));
+    await render();
+    expect(plates()).toEqual(['AAA111']);
+    expect(text()).not.toContain('Cannot reach the server');
   });
+
+  it('keeps the pages it got when a further page fails, and asks again from there', async () => {
+    feedRequest().flush(page([detection('AAA111')], 'c1', true));
+    await render();
+    fail(feedRequest(), 503);
+    await render();
+
+    expect(plates()).toEqual(['AAA111']);
+    expect(staleNote()).not.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(feedRequest().request.params.get('cursor')).toBe('c1');
+  });
+
+  it.each([401, 403])(
+    'stops polling after a %i, told by the interceptor, and starts again with Try again',
+    async (status) => {
+      feedRequest().flush(problem(status, 'ANY'), { status, statusText: 'x' });
+      await render();
+
+      expect(notifications.notice()).not.toBeNull();
+      expect(text()).toContain('Try again');
+      await vi.advanceTimersByTimeAsync(15_000);
+      http.expectNone((request) => request.url === URL);
+
+      fixture.nativeElement.querySelector('.failure button').click();
+      await render();
+      feedRequest().flush(page([detection('AAA111')], 'c1'));
+      await render();
+      expect(plates()).toEqual(['AAA111']);
+      expect(text()).not.toContain('Try again');
+    },
+  );
 
   it('shows its own message for an error the interceptor does not show', async () => {
     feedRequest().flush(problem(404, 'NOT_FOUND'), { status: 404, statusText: 'x' });

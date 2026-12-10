@@ -7,8 +7,8 @@ import {
   signOut as amplifySignOut,
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
-import { sharedInMemoryStorage } from 'aws-amplify/utils';
 import { AppConfigService } from './app-config.service';
+import { sessionStorage as amplifySessionStorage } from 'aws-amplify/utils';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -21,14 +21,18 @@ export class AuthService {
     return this.appConfig.cognito !== null;
   }
 
-  configure(): void {
+  async configure(): Promise<void> {
     const cognito = this.appConfig.cognito;
     if (!cognito) {
       return;
     }
 
     Amplify.configure({ Auth: { Cognito: cognito } });
-    cognitoUserPoolsTokenProvider.setKeyValueStorage(sharedInMemoryStorage);
+    // After configure, which resets the storage. The tokens live in the session storage of the tab:
+    // a page reload keeps the user signed in, closing the tab signs them out.
+    cognitoUserPoolsTokenProvider.setKeyValueStorage(amplifySessionStorage);
+    // Before the router starts (app.config.ts waits for this), so a reload does not land on /login.
+    this.signedInState.set(await this.hasSession());
   }
 
   async signIn(username: string, password: string): Promise<void> {
@@ -59,5 +63,19 @@ export class AuthService {
       return null;
     }
     return tokens.accessToken.toString();
+  }
+
+  /**
+   * Whether the tab holds a session. Amplify refreshes an expired access token on the way. Any
+   * failure, such as no connection during that refresh, counts as signed out: an error here would
+   * stop the app from starting at all.
+   */
+  private async hasSession(): Promise<boolean> {
+    try {
+      const { tokens } = await fetchAuthSession();
+      return tokens !== undefined;
+    } catch {
+      return false;
+    }
   }
 }

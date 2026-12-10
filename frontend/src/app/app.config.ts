@@ -22,7 +22,8 @@ export const appConfig: ApplicationConfig = {
       const appConfig = inject(AppConfigService);
       const auth = inject(AuthService);
       await appConfig.load();
-      auth.configure();
+      // The guards run once this is done, so they already know whether the tab holds a session.
+      await auth.configure();
     }),
     provideRouter(routes),
     provideHttpClient(

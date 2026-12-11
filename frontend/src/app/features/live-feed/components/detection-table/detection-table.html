@@ -5,7 +5,6 @@
         <tr>
           <th scope="col">Detected</th>
           <th scope="col">Plate</th>
-          <th scope="col">OCR %</th>
           <th scope="col">Position</th>
           <th scope="col">Photo</th>
         </tr>
@@ -27,7 +26,6 @@
                 <span class="badge">Wanted</span>
               }
             </td>
-            <td>{{ detection.ocrConfidence * 100 | number: '1.0-0' }}</td>
             <td class="position">
               <span>{{ detection.position.lat | number: '1.5-5' }},</span>
               <span>{{ detection.position.lon | number: '1.5-5' }}</span>

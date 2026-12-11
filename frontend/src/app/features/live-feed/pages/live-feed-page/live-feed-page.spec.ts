@@ -137,6 +137,16 @@ describe('LiveFeedPage', () => {
     expect(fixture.nativeElement.querySelector('tr.wanted').textContent).toContain('Wanted');
   });
 
+  it('shows only the columns that tell the user something', async () => {
+    feedRequest().flush(page([detection('AAA111')], 'c1'));
+    await render();
+
+    const headers = [...fixture.nativeElement.querySelectorAll('thead th')].map((header: Element) =>
+      header.textContent!.trim(),
+    );
+    expect(headers).toEqual(['Detected', 'Plate', 'Position', 'Photo']);
+  });
+
   it('polls again after 5 seconds from the cursor and puts the new detections on top', async () => {
     feedRequest().flush(page([detection('AAA111')], 'c1'));
     await render();

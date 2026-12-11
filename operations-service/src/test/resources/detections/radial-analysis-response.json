@@ -10,6 +10,11 @@
       "position": { "lat": 52.229676, "lon": 21.012229 },
       "ocrConfidence": 0.94,
       "detectorConfidence": 0.88,
+      "accuracyM": 4.5,
+      "fixAgeMs": 300,
+      "corners": [
+        { "x": 0.412, "y": 0.531 }, { "x": 0.447, "y": 0.529 }, { "x": 0.448, "y": 0.548 }, { "x": 0.413, "y": 0.551 }
+      ],
       "imageUrl": "https://images.test/images/5e1c0000-0000-4000-8000-000000000022/2026/10/30/frame.jpg",
       "alertId": null
     }
@@ -19,7 +24,9 @@
     {
       "deviceId": "5e1c0000-0000-4000-8000-000000000022",
       "points": [
-        { "position": { "lat": 52.23, "lon": 21.01 }, "recordedAt": "2026-10-30T09:15:00Z" }
+        { "locationId": "5e1c0000-0000-4000-8000-000000000024",
+          "position": { "lat": 52.23, "lon": 21.01 }, "recordedAt": "2026-10-30T09:15:00Z",
+          "accuracyM": 4.5, "speedMps": 13.9, "headingDeg": 87.0 }
       ],
       "truncated": false
     }

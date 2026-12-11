@@ -2,6 +2,7 @@ package com.anpr.operations.api.detections;
 
 import com.anpr.operations.TestcontainersConfiguration;
 import com.anpr.operations.internal.detections.DetectionService;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.detections.DetectionService.NewDetection;
 import com.anpr.operations.internal.devices.DevicePairingService;
 import com.anpr.operations.internal.locations.DeviceLocationService;
@@ -131,8 +132,8 @@ class RadialAnalysisIT {
         UUID account = UUID.randomUUID();
         UUID device = pairedDevice(account);
         locationService.store(device, List.of(
-                new NewDeviceLocation(UUID.randomUUID(), FROM.plusMinutes(1), LAT, LON),
-                new NewDeviceLocation(UUID.randomUUID(), FROM.plusMinutes(2), LAT_1_KM_NORTH, LON)));
+                new NewDeviceLocation(UUID.randomUUID(), FROM.plusMinutes(1), LAT, LON, null, null, null),
+                new NewDeviceLocation(UUID.randomUUID(), FROM.plusMinutes(2), LAT_1_KM_NORTH, LON, null, null, null)));
 
         mockMvc.perform(radialAnalysis(account, "radiusMeters", "500"))
                 .andExpect(jsonPath("$.tracks[0].points[*].position.lat", contains(LAT, LAT_1_KM_NORTH)));
@@ -272,9 +273,12 @@ class RadialAnalysisIT {
         detectionService.store(device, List.of(new NewDetection(
                 UUID.fromString("5e1c0000-0000-4000-8000-000000000023"), "WA12345",
                 OffsetDateTime.parse("2026-10-30T09:14:22.381Z"), 52.229676, 21.012229, 0.94, 0.88,
-                "images/5e1c0000-0000-4000-8000-000000000022/2026/10/30/frame.jpg")));
-        locationService.store(device, List.of(new NewDeviceLocation(UUID.randomUUID(),
-                OffsetDateTime.parse("2026-10-30T09:15:00Z"), 52.23, 21.01)));
+                "images/5e1c0000-0000-4000-8000-000000000022/2026/10/30/frame.jpg",
+                List.of(new ImagePoint(0.412, 0.531), new ImagePoint(0.447, 0.529),
+                        new ImagePoint(0.448, 0.548), new ImagePoint(0.413, 0.551)), 4.5, 300L)));
+        locationService.store(device, List.of(new NewDeviceLocation(
+                UUID.fromString("5e1c0000-0000-4000-8000-000000000024"), OffsetDateTime.parse("2026-10-30T09:15:00Z"),
+                52.23, 21.01, 4.5, 13.9, 87.0)));
 
         mockMvc.perform(radialAnalysis(account))
                 .andExpect(status().isOk())
@@ -314,11 +318,12 @@ class RadialAnalysisIT {
 
     private void locate(UUID device, OffsetDateTime... times) {
         locationService.store(device, Arrays.stream(times)
-                .map(time -> new NewDeviceLocation(UUID.randomUUID(), time, LAT, LON)).toList());
+                .map(time -> new NewDeviceLocation(UUID.randomUUID(), time, LAT, LON, null, null, null)).toList());
     }
 
     private static NewDetection detection(String plate, OffsetDateTime detectedAt, double lat) {
-        return new NewDetection(UUID.randomUUID(), plate, detectedAt, lat, LON, 0.9, 0.8, "images/x.jpg");
+        return new NewDetection(UUID.randomUUID(), plate, detectedAt, lat, LON, 0.9, 0.8, "images/x.jpg",
+                List.of(), null, null);
     }
 
     private static String resource(String path) throws Exception {

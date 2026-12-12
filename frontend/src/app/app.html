@@ -1,152 +1,160 @@
-<header class="top-bar">
-  <a class="brand" routerLink="/device">
-    <span class="brand-label">Cloud-edge</span>
-    ANPR Platform
-  </a>
-</header>
+<!-- Before sign-in only the page itself is shown: no menu, no links into the application. -->
+@if (showMenu()) {
+  <header class="top-bar">
+    <a class="brand" routerLink="/device">
+      <span class="brand-label">Cloud-edge</span>
+      ANPR Platform
+    </a>
+    @if (auth.enabled) {
+      <button type="button" class="sign-out" (click)="signOut()">Sign out</button>
+    }
+  </header>
+}
 
 <div class="layout">
-  <nav class="sidebar" aria-label="Main menu">
-    <button
-      type="button"
-      class="group"
-      [attr.aria-expanded]="deviceOpen()"
-      (click)="deviceOpen.set(!deviceOpen())"
-    >
-      Device
-      <span aria-hidden="true">{{ deviceOpen() ? '▾' : '‹' }}</span>
-    </button>
-    @if (deviceOpen()) {
-      <ul>
-        <li>
-          <a
-            routerLink="/device"
-            routerLinkActive="active"
-            #device="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="device.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Overview
-          </a>
-        </li>
-      </ul>
-    }
+  @if (showMenu()) {
+    <nav class="sidebar" aria-label="Main menu">
+      <button
+        type="button"
+        class="group"
+        [attr.aria-expanded]="deviceOpen()"
+        (click)="deviceOpen.set(!deviceOpen())"
+      >
+        Device
+        <span aria-hidden="true">{{ deviceOpen() ? '▾' : '‹' }}</span>
+      </button>
+      @if (deviceOpen()) {
+        <ul>
+          <li>
+            <a
+              routerLink="/device"
+              routerLinkActive="active"
+              #device="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="device.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Overview
+            </a>
+          </li>
+        </ul>
+      }
 
-    <button
-      type="button"
-      class="group"
-      [attr.aria-expanded]="configOpen()"
-      (click)="configOpen.set(!configOpen())"
-    >
-      Configuration
-      <span aria-hidden="true">{{ configOpen() ? '▾' : '‹' }}</span>
-    </button>
-    @if (configOpen()) {
-      <ul>
-        <li>
-          <a
-            routerLink="/config/models"
-            routerLinkActive="active"
-            #configmodels="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="configmodels.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Models
-          </a>
-        </li>
-        <li>
-          <a
-            routerLink="/config/reading"
-            routerLinkActive="active"
-            #configreading="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="configreading.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Reading plates
-          </a>
-        </li>
-        <li>
-          <a
-            routerLink="/config/intervals"
-            routerLinkActive="active"
-            #configintervals="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="configintervals.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Intervals
-          </a>
-        </li>
-        <li>
-          <a
-            routerLink="/config/sending"
-            routerLinkActive="active"
-            #configsending="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="configsending.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Sending
-          </a>
-        </li>
-        <li>
-          <a
-            routerLink="/config/photos"
-            routerLinkActive="active"
-            #configphotos="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="configphotos.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Photos
-          </a>
-        </li>
-        <li>
-          <a
-            routerLink="/config/camera"
-            routerLinkActive="active"
-            #configcamera="routerLinkActive"
-            ariaCurrentWhenActive="page"
-          >
-            <lucide-icon
-              [img]="configcamera.isActive ? icons.FolderOpen : icons.Folder"
-              [size]="18"
-              [strokeWidth]="1.25"
-              aria-hidden="true"
-            />
-            Camera
-          </a>
-        </li>
-      </ul>
-    }
-  </nav>
+      <button
+        type="button"
+        class="group"
+        [attr.aria-expanded]="configOpen()"
+        (click)="configOpen.set(!configOpen())"
+      >
+        Configuration
+        <span aria-hidden="true">{{ configOpen() ? '▾' : '‹' }}</span>
+      </button>
+      @if (configOpen()) {
+        <ul>
+          <li>
+            <a
+              routerLink="/config/models"
+              routerLinkActive="active"
+              #configmodels="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="configmodels.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Models
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/config/reading"
+              routerLinkActive="active"
+              #configreading="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="configreading.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Reading plates
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/config/intervals"
+              routerLinkActive="active"
+              #configintervals="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="configintervals.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Intervals
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/config/sending"
+              routerLinkActive="active"
+              #configsending="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="configsending.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Sending
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/config/photos"
+              routerLinkActive="active"
+              #configphotos="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="configphotos.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Photos
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/config/camera"
+              routerLinkActive="active"
+              #configcamera="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="configcamera.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Camera
+            </a>
+          </li>
+        </ul>
+      }
+    </nav>
+  }
 
   <main tabindex="-1">
     @if (notifications.notice(); as notice) {

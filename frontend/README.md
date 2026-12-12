@@ -4,7 +4,16 @@ Angular web application of the platform. Screens so far, both backed by `device-
 
 - View 4, the configuration of the device of the account: one page per section (Configuration in the menu), with
   the limits of the contract checked before saving.
-- The start of View 5: the Overview page with the device, online or not, and its last report.
+- View 5, the device of the account (Device in the menu), on two tabs:
+  - Status: the device, online or not, its last report and its latest measurement, shown as the current state of an
+    online device and as the last known state, with its time, of an offline one.
+  - History: the latest 100 measurements of the last 7 days, newest first.
+
+  Both tabs refresh every 10 seconds while the browser tab is visible, and at once when it is shown again. A request
+  that gets no answer in 8 seconds is given up. On a lost connection, a timeout or a server error the last data stays
+  with a note of its time ("Connection lost. Data from ...") and the page keeps trying; the device and the
+  measurements are refreshed apart, so one failing does not hide the other. 401, 403 or an account without a device
+  stop the refresh until Try again.
 
 ## Run locally
 

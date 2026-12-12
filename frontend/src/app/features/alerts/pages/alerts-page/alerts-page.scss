@@ -1,0 +1,106 @@
+/* The page fills the free height of <main>, and the panel fills the page. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+/* On narrow screens the table scrolls sideways inside its box. */
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--app-color-border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--app-color-border);
+  text-align: left;
+}
+
+thead th {
+  background: var(--app-color-panel-header);
+  color: var(--app-color-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+
+  /* Sorts the list; it still reads as the column name. */
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+
+  &[aria-sort='ascending'],
+  &[aria-sort='descending'] {
+    color: var(--app-color-brand);
+  }
+
+  &[aria-sort='ascending'] button::after {
+    content: '▲' / '';
+  }
+
+  &[aria-sort='descending'] button::after {
+    content: '▼' / '';
+  }
+}
+
+tbody th {
+  color: var(--app-color-brand);
+  font-family: var(--app-font-display);
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+
+td {
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+tbody tr:hover {
+  background: var(--app-color-sidebar-hover);
+}
+
+/* Up to 500 characters: it wraps instead of widening the table. */
+.description {
+  min-width: 14rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}

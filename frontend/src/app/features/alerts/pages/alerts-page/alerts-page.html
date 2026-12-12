@@ -1,0 +1,67 @@
+<section class="panel">
+  <div class="panel-header">
+    <h1 tabindex="-1"><span class="eyebrow" aria-hidden="true">Wanted plates</span>Alerts</h1>
+  </div>
+
+  <div class="panel-body">
+    @if (error() !== null) {
+      <p class="failure">
+        {{ error() }}
+        <button type="button" (click)="load(pageNumber())">Try again</button>
+      </p>
+    } @else if (list(); as list) {
+      @if (list.items.length === 0) {
+        <p class="empty">No alerts yet.</p>
+      } @else {
+        <div class="table-scroll" [attr.aria-busy]="loading()">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Plate</th>
+                <th scope="col">Description</th>
+                <th scope="col" [attr.aria-sort]="ariaSort(SortField.CreatedAt)">
+                  <button type="button" (click)="sortBy(SortField.CreatedAt)">Created</button>
+                </th>
+                <th scope="col" [attr.aria-sort]="ariaSort(SortField.LastDetectedAt)">
+                  <button type="button" (click)="sortBy(SortField.LastDetectedAt)">
+                    Last triggered
+                  </button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (alert of list.items; track alert.alertId) {
+                <tr>
+                  <th scope="row">{{ alert.plate }}</th>
+                  <td class="description">{{ alert.alertText ?? '–' }}</td>
+                  <td>{{ alert.createdAt | date: 'medium' }}</td>
+                  <td>
+                    {{ alert.lastDetectedAt ? (alert.lastDetectedAt | date: 'medium') : 'Never' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (list.page.totalPages > 1) {
+          <nav class="pages" aria-label="Pages of alerts">
+            <button type="button" [disabled]="pageNumber() === 0" (click)="load(pageNumber() - 1)">
+              Previous
+            </button>
+            <span>Page {{ list.page.page + 1 }} of {{ list.page.totalPages }}</span>
+            <button
+              type="button"
+              [disabled]="pageNumber() + 1 >= list.page.totalPages"
+              (click)="load(pageNumber() + 1)"
+            >
+              Next
+            </button>
+          </nav>
+        }
+      }
+    } @else {
+      <p class="loading" role="status">Loading…</p>
+    }
+  </div>
+</section>

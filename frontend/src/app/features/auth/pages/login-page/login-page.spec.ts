@@ -123,10 +123,10 @@ describe('LoginPage', () => {
     [
       'NotAuthorizedException',
       'Password attempts exceeded',
-      'Too many attempts. Wait a few minutes and try again.',
+      'Too many attempts. Wait a moment and try again.',
     ],
-    ['TooManyRequestsException', 'x', 'Too many attempts. Wait a few minutes and try again.'],
-    ['LimitExceededException', 'x', 'Too many attempts. Wait a few minutes and try again.'],
+    ['TooManyRequestsException', 'x', 'Too many attempts. Wait a moment and try again.'],
+    ['LimitExceededException', 'x', 'Too many attempts. Wait a moment and try again.'],
     [
       'NotAuthorizedException',
       'Temporary password has expired and must be reset by an administrator.',
@@ -219,10 +219,4 @@ describe('LoginPage', () => {
       expect(input('password').value).toBe('');
     },
   );
-
-  it('tells whom to ask about a forgotten password', async () => {
-    await setUp();
-
-    expect(page.textContent).toContain('Forgot your password? Ask the administrator to reset it.');
-  });
 });

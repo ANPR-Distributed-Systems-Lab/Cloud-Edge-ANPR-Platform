@@ -22,9 +22,12 @@ enum SignInError {
   Network = 'NetworkError',
 }
 
-/** Cognito reports these as NotAuthorized too, so only the text tells them from a wrong password. */
+/** Cognito reports these as NotAuthorized too; only the text tells them from a wrong password. */
 const ATTEMPTS_EXCEEDED = /attempts exceeded/i;
 const TEMPORARY_PASSWORD_EXPIRED = /temporary password has expired/i;
+
+/** Cognito locks an account for a second at first, later for up to 15 minutes, not saying which. */
+const TOO_MANY_ATTEMPTS = 'Too many attempts. Wait a moment and try again.';
 
 const passwordsMatch: ValidatorFn = (form) =>
   form.value.password === form.value.repeated ? null : { mismatch: true };
@@ -113,7 +116,7 @@ export class LoginPage {
   }
 }
 
-/** Cognito waits 3 minutes for the new password; after that the sign-in starts from the beginning. */
+/** Cognito waits 3 minutes for the new password; after that the sign-in starts again. */
 function isSignInExpired(error: unknown): boolean {
   return (
     error instanceof Error &&
@@ -127,7 +130,7 @@ function signInMessage(error: unknown): string {
     case SignInError.NotAuthorized:
     case SignInError.UserNotFound:
       if (ATTEMPTS_EXCEEDED.test(message)) {
-        return 'Too many attempts. Wait a few minutes and try again.';
+        return TOO_MANY_ATTEMPTS;
       }
       if (TEMPORARY_PASSWORD_EXPIRED.test(message)) {
         return 'Your temporary password has expired. Ask the administrator for a new one.';
@@ -135,7 +138,7 @@ function signInMessage(error: unknown): string {
       return 'Wrong username or password.';
     case SignInError.LimitExceeded:
     case SignInError.TooManyRequests:
-      return 'Too many attempts. Wait a few minutes and try again.';
+      return TOO_MANY_ATTEMPTS;
     case SignInError.InvalidPassword:
       return 'This password was not accepted. Please choose a different one.';
     case SignInError.Network:

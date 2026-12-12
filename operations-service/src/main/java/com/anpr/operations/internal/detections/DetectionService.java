@@ -4,6 +4,7 @@ import com.anpr.operations.internal.alerts.AlertService;
 import com.anpr.operations.internal.detections.model.Detection;
 import com.anpr.operations.internal.detections.model.DetectionFilter;
 import com.anpr.operations.internal.detections.model.DetectionWithAlert;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.detections.repository.DetectionRepository;
 import com.anpr.operations.internal.detections.repository.DetectionSpecification;
 import com.anpr.operations.internal.detections.repository.PlateSuggestionRow;
@@ -39,7 +40,8 @@ public class DetectionService {
 
     /** A detection as the device reported it, before the owner is known. */
     public record NewDetection(UUID detectionId, String plate, OffsetDateTime detectedAt, double lat, double lon,
-                               double ocrConfidence, double detectorConfidence, String imageKey) {
+                               double ocrConfidence, double detectorConfidence, String imageKey,
+                               List<ImagePoint> corners, Double accuracyM, Long fixAgeMs) {
     }
 
     /**
@@ -53,7 +55,8 @@ public class DetectionService {
         for (NewDetection d : detections) {
             inserted += detectionRepository.insertIfAbsent(Detection.create(
                     d.detectionId(), ownerId, deviceId, d.plate(), d.detectedAt(), Wgs84.point(d.lat(), d.lon()),
-                    d.ocrConfidence(), d.detectorConfidence(), d.imageKey()));
+                    d.ocrConfidence(), d.detectorConfidence(), d.imageKey(), d.corners(), d.accuracyM(),
+                    d.fixAgeMs()));
         }
         return inserted;
     }

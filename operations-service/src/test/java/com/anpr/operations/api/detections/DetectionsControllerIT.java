@@ -2,6 +2,7 @@ package com.anpr.operations.api.detections;
 
 import com.anpr.operations.TestcontainersConfiguration;
 import com.anpr.operations.internal.detections.DetectionService;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.detections.DetectionService.NewDetection;
 import com.anpr.operations.internal.devices.DevicePairingService;
 import com.anpr.operations.shared.storage.ImageUrlSigner;
@@ -56,11 +57,25 @@ class DetectionsControllerIT {
         pairingService.pair(device, account, 1);
         detectionService.store(device, List.of(new NewDetection(detectionId, "WA12345",
                 OffsetDateTime.parse("2026-10-30T09:14:22.381Z"), 52.229676, 21.012229, 0.94, 0.88,
-                "images/5e1c0000-0000-4000-8000-000000000012/2026/10/30/frame.jpg")));
+                "images/5e1c0000-0000-4000-8000-000000000012/2026/10/30/frame.jpg",
+                List.of(new ImagePoint(0.412, 0.531), new ImagePoint(0.447, 0.529),
+                        new ImagePoint(0.448, 0.548), new ImagePoint(0.413, 0.551)), 4.5, 300L)));
 
         mockMvc.perform(get("/api/v1/detections/{id}", detectionId).header(ACCOUNT_HEADER, account.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().json(resource("detections/detection-response.json"), JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void detectionStoredWithoutTheNewFieldsHasNoCornersAndNoGpsQuality() throws Exception {
+        UUID account = UUID.randomUUID();
+        UUID detectionId = store(account, "WA70003");
+
+        mockMvc.perform(get("/api/v1/detections/{id}", detectionId).header(ACCOUNT_HEADER, account.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.corners").isEmpty())
+                .andExpect(jsonPath("$.accuracyM").doesNotExist())
+                .andExpect(jsonPath("$.fixAgeMs").doesNotExist());
     }
 
     @Test
@@ -97,7 +112,7 @@ class DetectionsControllerIT {
         UUID detectionId = UUID.randomUUID();
         pairingService.pair(device, account, 1);
         detectionService.store(device, List.of(
-                new NewDetection(detectionId, plate, T0, 52.2, 21.0, 0.9, 0.8, "images/x.jpg")));
+                new NewDetection(detectionId, plate, T0, 52.2, 21.0, 0.9, 0.8, "images/x.jpg", List.of(), null, null)));
         return detectionId;
     }
 

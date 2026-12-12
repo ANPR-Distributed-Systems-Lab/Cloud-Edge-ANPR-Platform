@@ -1,0 +1,48 @@
+<section class="login" aria-labelledby="login-title">
+  <h1 id="login-title">Sign in</h1>
+
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="field">
+      <label for="username">Username</label>
+      <input
+        id="username"
+        formControlName="username"
+        autocomplete="username"
+        autocapitalize="none"
+        spellcheck="false"
+        [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
+        aria-describedby="username-error"
+      />
+      <p class="error" id="username-error">
+        @if (form.controls.username.touched && form.controls.username.invalid) {
+          Enter your username.
+        }
+      </p>
+    </div>
+
+    <div class="field">
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        formControlName="password"
+        autocomplete="current-password"
+        [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+        aria-describedby="password-error"
+      />
+      <p class="error" id="password-error">
+        @if (form.controls.password.touched && form.controls.password.invalid) {
+          Enter your password.
+        }
+      </p>
+    </div>
+
+    @if (error(); as error) {
+      <p class="failure" role="alert">{{ error }}</p>
+    }
+
+    <button type="submit" [disabled]="signingIn()">
+      {{ signingIn() ? 'Signing in…' : 'Sign in' }}
+    </button>
+  </form>
+</section>

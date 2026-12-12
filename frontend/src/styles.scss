@@ -39,6 +39,12 @@ body {
   margin: 0;
 }
 
+/* Thin scrollbars in the console colours, on the page and in every box that scrolls. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-color-border-strong) transparent;
+}
+
 body {
   font-family: var(--app-font-body);
   font-size: 16px;

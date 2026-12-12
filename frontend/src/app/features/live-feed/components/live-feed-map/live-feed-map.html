@@ -1,0 +1,9 @@
+<div class="map-header">
+  <span>Route of the last {{ windowMinutes() }} min</span>
+  <ul class="legend" aria-label="Legend">
+    <li><span class="dot vehicle-dot" aria-hidden="true"></span>Device</li>
+    <li><span class="dot pin-dot" aria-hidden="true"></span>Detection</li>
+    <li><span class="dot wanted-dot" aria-hidden="true"></span>Wanted</li>
+  </ul>
+</div>
+<div #map class="map" role="region" aria-label="Map of the device route and detections"></div>

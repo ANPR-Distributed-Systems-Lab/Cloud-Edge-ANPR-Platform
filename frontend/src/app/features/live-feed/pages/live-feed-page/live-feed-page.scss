@@ -1,0 +1,127 @@
+/* The page fills the free height of <main>, and the panel fills the page. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+/* Time of the last poll, on the right of the panel header. */
+.updated {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.failure {
+  margin-bottom: 1.5rem;
+}
+
+/* Out-of-date data: the last values stay on screen, with the time they are from. */
+.stale {
+  margin: 0 0 0.75rem;
+  color: var(--app-color-alert);
+  font-family: var(--app-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+}
+
+h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 2rem 0 0.75rem;
+  color: var(--app-color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+
+  &:first-child {
+    margin-top: 0;
+  }
+
+  /* A rule runs from the heading to the edge of the panel. */
+  &::after {
+    content: '';
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--app-color-border);
+  }
+}
+
+/* Readouts: a small spaced label over a large condensed value, as in View 5. */
+.readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  margin: 0;
+
+  > div {
+    padding: 0.9rem 1rem;
+    outline: 1px solid var(--app-color-border);
+    outline-offset: -0.5px;
+    background: rgba(4, 8, 10, 0.55);
+  }
+
+  dt {
+    margin-bottom: 0.35rem;
+    color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--app-color-brand);
+    font-family: var(--app-font-display);
+    font-size: 1.6rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  dd.small {
+    font-size: 1.1rem;
+  }
+
+  .unit {
+    margin-left: 0.35em;
+    color: #b3bfc4;
+    font-size: 1.05rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}
+
+/*
+ * Map and list side by side on wide screens, the list on the right: the list takes the width its
+ * columns need and the map the rest, so the list never scrolls sideways. Stacked below that.
+ * Both boxes are --monitor-height tall (the map and the table read it too).
+ */
+.monitor {
+  --monitor-height: clamp(24rem, 64dvh, 48rem);
+  display: grid;
+  gap: 0 1.5rem;
+}
+
+@media (min-width: 1200px) {
+  .monitor {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

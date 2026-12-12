@@ -104,6 +104,20 @@ jobs:
           name: frontend
           path: frontend/dist
 
+      # config.json in the repository has no Cognito ids; the ids of this environment come from the
+      # "dev" variables. Checked before any AWS access, so a missing id never reaches the bucket.
+      - name: Write config.json
+        env:
+          USER_POOL_ID: ${{ vars.COGNITO_USER_POOL_ID }}
+          CLIENT_ID: ${{ vars.COGNITO_WEB_CLIENT_ID }}
+        run: |
+          if [ -z "$USER_POOL_ID" ] || [ -z "$CLIENT_ID" ]; then
+            echo "::error::Set COGNITO_USER_POOL_ID and COGNITO_WEB_CLIENT_ID in the dev environment."
+            exit 1
+          fi
+          jq -n --arg pool "$USER_POOL_ID" --arg client "$CLIENT_ID" \
+            '{cognito: {userPoolId: $pool, userPoolClientId: $client}}' > dist/config.json
+
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_FRONTEND_DEPLOY_ROLE_ARN }}
@@ -116,16 +130,20 @@ jobs:
         run: |
           aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET_NAME }}" \
             --exclude index.html \
+            --exclude config.json \
             --cache-control "public, max-age=31536000, immutable"
 
-      # index.html keeps its name, so browsers and CloudFront must check it on every use.
-      - name: Upload index.html
+      # index.html and config.json keep their names, so browsers and CloudFront must check them on
+      # every use. config.json goes first: the new index.html may already need the new ids.
+      - name: Upload index.html and config.json
         run: |
+          aws s3 cp dist/config.json "s3://${{ vars.FRONTEND_BUCKET_NAME }}/config.json" \
+            --cache-control "no-cache"
           aws s3 cp dist/index.html "s3://${{ vars.FRONTEND_BUCKET_NAME }}/index.html" \
             --cache-control "no-cache"
 
       - name: Remove files of earlier builds
-        run: aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET_NAME }}" --delete --exclude index.html
+        run: aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET_NAME }}" --delete --exclude index.html --exclude config.json
 
       # Drops the copies CloudFront keeps, so the new version is served at once. "/*" counts as one
       # path (the first 1000 paths a month are free).

@@ -1,8 +1,14 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { NotificationService } from './notification.service';
-import { errorMessage, isHandledGlobally } from './http/error-messages';
+import { errorMessage, isHandledGlobally, isTransient } from './http/error-messages';
+
+/**
+ * Set on a request whose screen tells about network errors and 5xx itself, such as a polling page
+ * that would otherwise get the same message on every attempt. 401 and 403 are still shown.
+ */
+export const QUIET_TRANSIENT_ERRORS = new HttpContextToken<boolean>(() => false);
 
 /**
  * Shows the message of errors no screen can act on (network, 401/403, 5xx) and always rethrows.
@@ -13,7 +19,12 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: unknown) => {
-      if (error instanceof HttpErrorResponse && isHandledGlobally(error)) {
+      const quiet = req.context.get(QUIET_TRANSIENT_ERRORS);
+      if (
+        error instanceof HttpErrorResponse &&
+        isHandledGlobally(error) &&
+        !(quiet && isTransient(error))
+      ) {
         notifications.error(errorMessage(error));
       }
       return throwError(() => error);

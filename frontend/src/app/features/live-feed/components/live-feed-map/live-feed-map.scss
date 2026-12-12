@@ -1,0 +1,279 @@
+/* Not encapsulated (see the component): every rule starts with the host selector. */
+app-live-feed-map {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  /* As tall as the list next to it; the page sets --monitor-height. */
+  height: var(--monitor-height, 26rem);
+  border: 1px solid var(--app-color-border);
+
+  /* Corner marks on the frame, as on the console panels. */
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 1000;
+    width: 14px;
+    height: 14px;
+    pointer-events: none;
+  }
+
+  &::before {
+    top: -1px;
+    left: -1px;
+    border-top: 1px solid var(--app-color-border-strong);
+    border-left: 1px solid var(--app-color-border-strong);
+  }
+
+  &::after {
+    right: -1px;
+    bottom: -1px;
+    border-right: 1px solid var(--app-color-border-strong);
+    border-bottom: 1px solid var(--app-color-border-strong);
+  }
+
+  /* Header bar over the map, with the legend on the right. */
+  .map-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--app-color-border);
+    background: var(--app-color-panel-header);
+    color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    font-size: 0.8rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+  }
+
+  .legend {
+    display: flex;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    letter-spacing: 0.2em;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+  }
+
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+
+  .vehicle-dot {
+    background: var(--app-color-brand);
+    box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+  }
+
+  .pin-dot {
+    background: var(--app-color-muted);
+  }
+
+  .wanted-dot {
+    background: var(--app-color-alert);
+    box-shadow: 0 0 0 3px var(--app-color-error-soft);
+  }
+
+  .map {
+    flex: 1 1 auto;
+    min-height: 0;
+    background: var(--app-color-page);
+    font-family: var(--app-font-body);
+  }
+
+  /*
+   * OpenStreetMap tiles are light: inverted, greyed and tinted towards the sea green of the page,
+   * and kept dark, so the map reads as a console screen and the markers stand out on it.
+   */
+  .leaflet-tile-pane {
+    filter: invert(1) hue-rotate(180deg) grayscale(1) sepia(0.35) hue-rotate(140deg)
+      brightness(0.62) contrast(1.15);
+  }
+
+  /*
+   * The grid of the page continues over the map, with a darker edge. Leaflet draws tiles and
+   * markers in one layer, so this lies over both, under the controls; it lets clicks through.
+   */
+  .leaflet-container::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 450;
+    pointer-events: none;
+    background-image:
+      radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45) 100%),
+      linear-gradient(var(--app-color-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--app-color-grid) 1px, transparent 1px);
+    background-size:
+      100% 100%,
+      48px 48px,
+      48px 48px;
+  }
+
+  /* Zoom buttons: square outlined console controls. */
+  .leaflet-bar {
+    border: 1px solid var(--app-color-border-strong);
+    border-radius: 0;
+
+    a,
+    a:first-child,
+    a:last-child {
+      width: 36px;
+      height: 36px;
+      border-radius: 0;
+      font-family: var(--app-font-display);
+      line-height: 36px;
+    }
+  }
+
+  .leaflet-control-scale-line {
+    border-color: var(--app-color-border-strong);
+    background: rgba(4, 8, 10, 0.7);
+    color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    letter-spacing: 0.1em;
+  }
+
+  /* Route of the last minutes: a thin light line, so the pins stay readable on top of it. */
+  .route {
+    stroke: var(--app-color-brand);
+    stroke-width: 2;
+    stroke-opacity: 0.7;
+    stroke-dasharray: 6 4;
+    fill: none;
+  }
+
+  /* The device: a filled dot with a pulsing ring. */
+  .vehicle {
+    stroke: var(--app-color-brand);
+    stroke-width: 3;
+    fill: var(--app-color-brand);
+    fill-opacity: 0.9;
+    animation: vehicle-pulse 2s ease-out infinite;
+  }
+
+  .pin {
+    stroke: var(--app-color-page);
+    stroke-width: 1.5;
+    fill: var(--app-color-muted);
+    fill-opacity: 0.95;
+  }
+
+  /* A plate on the alert list is the only red on the map, as in the list. */
+  .pin.wanted {
+    stroke: var(--app-color-alert);
+    stroke-width: 6;
+    stroke-opacity: 0.35;
+    fill: var(--app-color-alert);
+  }
+
+  .leaflet-bar a,
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip,
+  .leaflet-tooltip {
+    border-color: var(--app-color-border-strong);
+    background: var(--app-color-panel-header);
+    color: var(--app-color-text);
+    box-shadow: none;
+  }
+
+  .leaflet-bar a:hover,
+  .leaflet-bar a:focus-visible {
+    background: var(--app-color-highlight);
+  }
+
+  .leaflet-popup-content-wrapper {
+    border: 1px solid var(--app-color-border-strong);
+    border-radius: 0;
+  }
+
+  .leaflet-popup-content {
+    margin: 0.75rem 1rem;
+    font-family: var(--app-font-display);
+    letter-spacing: 0.06em;
+
+    strong {
+      color: var(--app-color-brand);
+      font-size: 1.2rem;
+      letter-spacing: 0.12em;
+    }
+
+    p {
+      margin: 0.35rem 0;
+      color: var(--app-color-muted);
+    }
+
+    .badge {
+      margin-left: 0.5rem;
+      padding: 0.1rem 0.4rem;
+      border: 1px solid var(--app-color-alert);
+      color: var(--app-color-alert);
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: var(--app-color-accent);
+    }
+  }
+
+  .leaflet-popup-close-button {
+    color: var(--app-color-muted);
+  }
+
+  .leaflet-tooltip {
+    border: 1px solid var(--app-color-border-strong);
+    border-radius: 0;
+    font-family: var(--app-font-display);
+    letter-spacing: 0.1em;
+  }
+
+  .leaflet-tooltip-top::before,
+  .leaflet-tooltip-bottom::before,
+  .leaflet-tooltip-left::before,
+  .leaflet-tooltip-right::before {
+    display: none;
+  }
+
+  /* Leaflet's own rule is .leaflet-container .leaflet-control-attribution; this one must win. */
+  .leaflet-container .leaflet-control-attribution {
+    background: rgba(4, 8, 10, 0.7);
+    color: var(--app-color-muted);
+
+    a {
+      color: var(--app-color-text);
+    }
+  }
+}
+
+@keyframes vehicle-pulse {
+  0% {
+    stroke-width: 3;
+    stroke-opacity: 0.9;
+  }
+
+  100% {
+    stroke-width: 24;
+    stroke-opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  app-live-feed-map .vehicle {
+    animation: none;
+  }
+}

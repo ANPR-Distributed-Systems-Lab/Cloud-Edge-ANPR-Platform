@@ -161,6 +161,15 @@ h2 {
   }
 }
 
+/* Out-of-date data: the last values stay on screen, with the time they are from. */
+.stale {
+  margin: 0 0 0.75rem;
+  color: var(--app-color-alert);
+  font-family: var(--app-font-display);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+}
+
 .empty {
   margin: 0;
   padding: 1rem;

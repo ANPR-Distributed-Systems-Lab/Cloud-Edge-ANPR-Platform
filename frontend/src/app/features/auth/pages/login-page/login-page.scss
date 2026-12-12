@@ -1,0 +1,103 @@
+/* The sign-in card sits in the middle of the free space, away from the edges. */
+:host {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.login {
+  width: 100%;
+  max-width: 24rem;
+  padding: 2rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border);
+  background: var(--app-color-surface);
+}
+
+h1 {
+  margin: 0 0 1.5rem;
+  color: var(--app-color-brand);
+  font-family: var(--app-font-display, inherit);
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+label {
+  color: var(--app-color-muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+input {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border);
+  background: var(--app-color-input);
+  color: var(--app-color-text);
+  font: inherit;
+
+  &:focus {
+    outline: none;
+    border-color: var(--app-color-accent);
+    box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+  }
+
+  /* aria-invalid drives both the screen reader and the red frame, so the two never disagree. */
+  &[aria-invalid='true'] {
+    border-color: var(--app-color-error);
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--app-color-error);
+  font-size: 0.85rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.failure {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--app-color-error-soft);
+  border-left: 3px solid var(--app-color-error);
+  color: var(--app-color-error);
+}
+
+button {
+  min-height: 44px;
+  margin-top: 0.5rem;
+  border: 1px solid var(--app-color-brand);
+  background: var(--app-color-brand);
+  color: var(--app-color-on-brand);
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+}

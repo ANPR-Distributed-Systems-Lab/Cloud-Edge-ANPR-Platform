@@ -111,6 +111,32 @@ describe('AuthService', () => {
       expect(auth.signedIn()).toBe(false);
     });
 
+    it('ends the session the tab still holds and signs in again, as after a reload without a connection', async () => {
+      const alreadySignedIn = new Error('There is already a signed in user.');
+      alreadySignedIn.name = 'UserAlreadyAuthenticatedException';
+      vi.mocked(signIn)
+        .mockRejectedValueOnce(alreadySignedIn)
+        .mockResolvedValueOnce({ isSignedIn: true, nextStep: { signInStep: 'DONE' } });
+
+      await auth.signIn('anna', 'secret');
+
+      expect(signOut).toHaveBeenCalledTimes(1);
+      expect(signIn).toHaveBeenCalledTimes(2);
+      expect(auth.signedIn()).toBe(true);
+    });
+
+    it('does not try again after any other sign-in error', async () => {
+      const wrongPassword = new Error('Incorrect username or password.');
+      wrongPassword.name = 'NotAuthorizedException';
+      vi.mocked(signIn).mockRejectedValueOnce(wrongPassword);
+
+      await expect(auth.signIn('anna', 'wrong')).rejects.toBe(wrongPassword);
+
+      expect(signIn).toHaveBeenCalledTimes(1);
+      expect(signOut).not.toHaveBeenCalled();
+      expect(auth.signedIn()).toBe(false);
+    });
+
     it('stays signed out when Cognito asks for a further step', async () => {
       vi.mocked(signIn).mockResolvedValue({
         isSignedIn: false,

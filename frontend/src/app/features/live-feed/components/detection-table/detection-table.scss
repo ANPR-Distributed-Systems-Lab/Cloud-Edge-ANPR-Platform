@@ -1,0 +1,120 @@
+:host {
+  display: block;
+}
+
+/*
+ * The list scrolls inside its box: sideways on narrow screens, down when the page caps its height
+ * (--monitor-height, set by the page next to the map).
+ */
+.table-scroll {
+  max-height: var(--monitor-height, none);
+  overflow: auto;
+  border: 1px solid var(--app-color-border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--app-color-border);
+  text-align: left;
+}
+
+/* The column names stay on top while the rows scroll under them, on an opaque background. */
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background:
+    linear-gradient(var(--app-color-panel-header), var(--app-color-panel-header)),
+    var(--app-color-page);
+  color: var(--app-color-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+tbody th {
+  color: var(--app-color-muted);
+  font-family: var(--app-font-body);
+  font-weight: normal;
+}
+
+td {
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+tbody tr:hover {
+  background: var(--app-color-sidebar-hover);
+}
+
+/* The plate is a button that shows the detection on the map; it still reads as the plate. */
+.plate {
+  min-height: 40px;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--app-color-brand);
+  font-family: var(--app-font-display);
+  font-size: 1.2rem;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Latitude over longitude keeps the column narrow. */
+.position span {
+  display: block;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+/* A plate on the alert list lights its row red, the only colour the console uses. */
+tr.wanted {
+  box-shadow: inset 3px 0 0 var(--app-color-alert);
+
+  .plate {
+    color: var(--app-color-alert);
+  }
+}
+
+/* Under the plate, so the badge does not widen the column. */
+.badge {
+  display: block;
+  width: fit-content;
+  margin: 0 0 0.35rem 0.25rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--app-color-alert);
+  color: var(--app-color-alert);
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* Links in the table: large enough to hit (44 px), underlined so they read as links. */
+td a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--app-color-accent);
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}

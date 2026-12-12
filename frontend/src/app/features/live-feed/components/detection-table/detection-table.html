@@ -1,0 +1,53 @@
+@if (detections().length > 0) {
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Detected</th>
+          <th scope="col">Plate</th>
+          <th scope="col">Position</th>
+          <th scope="col">Photo</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (detection of detections(); track detection.detectionId) {
+          <tr [class.wanted]="detection.alertId">
+            <th scope="row">{{ detection.detectedAt | date: 'mediumTime' }}</th>
+            <td>
+              <button
+                type="button"
+                class="plate"
+                (click)="selected.emit(detection)"
+                [attr.aria-label]="'Show ' + detection.plate + ' on the map'"
+              >
+                {{ detection.plate }}
+              </button>
+              @if (detection.alertId) {
+                <span class="badge">Wanted</span>
+              }
+            </td>
+            <td class="position">
+              <span>{{ detection.position.lat | number: '1.5-5' }},</span>
+              <span>{{ detection.position.lon | number: '1.5-5' }}</span>
+            </td>
+            <td>
+              @if (detection.imageUrl) {
+                <a
+                  [href]="detection.imageUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  [attr.aria-label]="'Open the photo of ' + detection.plate"
+                  >Open</a
+                >
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+} @else {
+  <p class="empty">
+    No detections yet. New ones appear here a few seconds after they reach the platform.
+  </p>
+}

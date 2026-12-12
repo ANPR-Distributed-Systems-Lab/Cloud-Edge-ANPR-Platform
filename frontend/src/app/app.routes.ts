@@ -7,6 +7,9 @@ const overviewPage = () =>
     (m) => m.DeviceOverviewPage,
   );
 
+const liveFeedPage = () =>
+  import('./features/live-feed/pages/live-feed-page/live-feed-page').then((m) => m.LiveFeedPage);
+
 /**
  * One page for every section of the configuration; data.section says which part of the form it
  * shows.
@@ -34,6 +37,7 @@ export const routes: Routes = [
       { path: 'config/sending', loadComponent: configPage, data: { section: 'sending' } },
       { path: 'config/photos', loadComponent: configPage, data: { section: 'photos' } },
       { path: 'config/camera', loadComponent: configPage, data: { section: 'camera' } },
+      { path: 'live-feed', loadComponent: liveFeedPage },
       { path: '**', redirectTo: 'device' },
     ],
   },

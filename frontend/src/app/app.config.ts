@@ -9,6 +9,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { provideApi } from './api/generated/device-management';
+import { provideApi as provideOperationsApi } from './api/generated/operations';
 import { AppConfigService } from './core/app-config.service';
 import { AuthService } from './core/auth.service';
 import { devAccountInterceptor } from './core/dev-account.interceptor';
@@ -35,5 +36,6 @@ export const appConfig: ApplicationConfig = {
     ),
     // Same origin: the dev server proxies /api (proxy.conf.json), API Gateway serves it in AWS.
     provideApi(''),
+    provideOperationsApi(''),
   ],
 };

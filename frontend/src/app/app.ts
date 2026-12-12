@@ -20,6 +20,7 @@ export class App {
   protected readonly showMenu = computed(() => !this.auth.enabled || this.auth.signedIn());
 
   /** Groups of the side menu: open or collapsed. */
+  protected readonly detectionsOpen = signal(true);
   protected readonly deviceOpen = signal(true);
   protected readonly configOpen = signal(true);
 

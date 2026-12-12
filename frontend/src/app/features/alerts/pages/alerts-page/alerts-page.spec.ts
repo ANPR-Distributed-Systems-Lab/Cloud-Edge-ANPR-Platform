@@ -201,4 +201,237 @@ describe('AlertsPage', () => {
     expect(text()).not.toContain('The alerts could not be loaded.');
     expect(button('Try again')).toBeTruthy();
   });
+
+  describe('searching by plate', () => {
+    beforeEach(async () => {
+      await answer(pageOf([alert('SG810AJ')], 0, 2));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    function type(value: string): void {
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('#search');
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    /** The clock is fake only while typing: rendering afterwards needs the real one. */
+    async function searchFor(value: string): Promise<void> {
+      vi.useFakeTimers();
+      type(value);
+      await vi.advanceTimersByTimeAsync(250);
+      // The search schedules a render on the fake clock; it has to run before that clock is gone.
+      await vi.runOnlyPendingTimersAsync();
+      vi.useRealTimers();
+    }
+
+    function plateOf(request: TestRequest): string | null {
+      return request.request.params.get('plate');
+    }
+
+    it('asks once the typing pauses, in capitals and without spaces', async () => {
+      vi.useFakeTimers();
+      type('w');
+      await vi.advanceTimersByTimeAsync(200);
+      type('wa-1 ');
+      await vi.advanceTimersByTimeAsync(200);
+      http.expectNone((request) => request.url === URL);
+
+      await vi.advanceTimersByTimeAsync(50);
+      expect(plateOf(listRequest())).toBe('WA1');
+    });
+
+    it('does not ask again when only a space is added', async () => {
+      await searchFor('WA');
+      listRequest().flush(pageOf([alert('WA1234')]));
+
+      await searchFor('WA ');
+
+      http.expectNone((request) => request.url === URL);
+    });
+
+    it('starts from the first page', async () => {
+      button('Next').click();
+      await answer(pageOf([alert('KR5555X')], 1, 2));
+
+      await searchFor('WA');
+
+      expect(listRequest().request.params.get('page')).toBe('0');
+    });
+
+    it('keeps the search when the order or the page changes', async () => {
+      await searchFor('WA');
+      await answer(pageOf([alert('WA1234')], 0, 2));
+
+      button('Last triggered').click();
+      const sorted = listRequest();
+      expect(plateOf(sorted)).toBe('WA');
+      sorted.flush(pageOf([alert('WA1234')], 0, 2));
+      await render();
+
+      button('Next').click();
+      expect(plateOf(listRequest())).toBe('WA');
+    });
+
+    it('says what was not found, and shows every alert again once cleared', async () => {
+      await searchFor('zz');
+      await answer(pageOf([], 0, 0));
+      expect(text()).toContain('No alerts for plates starting with ZZ.');
+
+      await searchFor('');
+      const all = listRequest();
+      expect(all.request.params.has('plate')).toBe(false);
+      all.flush(pageOf([alert('SG810AJ')]));
+      await render();
+      expect(text()).toContain('SG810AJ');
+    });
+
+    it('is cleared by a new alert, which may not match it', async () => {
+      await searchFor('WA');
+      await answer(pageOf([alert('WA1234')]));
+      button('Add alert').click();
+      await render();
+      const plate: HTMLInputElement = fixture.nativeElement.querySelector('#plate');
+      plate.value = 'KR5555X';
+      plate.dispatchEvent(new Event('input'));
+      button('Add alert').click();
+      http.expectOne({ method: 'POST', url: URL }).flush(alert('KR5555X'));
+
+      expect(plateOf(listRequest())).toBeNull();
+      expect(fixture.nativeElement.querySelector('#search').value).toBe('');
+    });
+  });
+
+  describe('adding an alert', () => {
+    beforeEach(async () => {
+      await answer(pageOf([alert('WA1234')]));
+      // Another order than the default, so a test sees that adding goes back to the newest first.
+      button('Last triggered').click();
+      await answer(pageOf([alert('WA1234')]));
+      button('Add alert').click();
+      await render();
+    });
+
+    function field<T extends HTMLInputElement | HTMLTextAreaElement>(id: string): T {
+      return fixture.nativeElement.querySelector(`#${id}`);
+    }
+
+    async function type(id: string, value: string): Promise<void> {
+      field(id).value = value;
+      field(id).dispatchEvent(new Event('input'));
+      await render();
+    }
+
+    async function submit(): Promise<void> {
+      button('Add alert').click();
+      await render();
+    }
+
+    function createRequest(): TestRequest {
+      return http.expectOne({ method: 'POST', url: URL });
+    }
+
+    function formIsOpen(): boolean {
+      return fixture.nativeElement.querySelector('app-alert-form') !== null;
+    }
+
+    it('sends the plate in capitals without spaces and leaves out an empty description', async () => {
+      await type('plate', ' sg 810aj ');
+      await type('alert-text', '   ');
+      await submit();
+
+      expect(JSON.parse(JSON.stringify(createRequest().request.body))).toEqual({
+        plate: 'SG810AJ',
+      });
+    });
+
+    it('closes the form and shows the list from the newest alert', async () => {
+      await type('plate', 'SG810AJ');
+      await type('alert-text', ' Stolen ');
+      await submit();
+      const request = createRequest();
+      expect(request.request.body.alertText).toBe('Stolen');
+      request.flush(alert('SG810AJ'), { status: 201, statusText: 'Created' });
+      await render();
+
+      const reload = listRequest();
+      expect(reload.request.params.get('page')).toBe('0');
+      expect(reload.request.params.get('sort')).toBe('CREATED_AT');
+      expect(reload.request.params.get('direction')).toBe('DESC');
+      reload.flush(pageOf([alert('SG810AJ'), alert('WA1234')]));
+      await render();
+
+      expect(formIsOpen()).toBe(false);
+      expect(cells()[0]).toBe('SG810AJ');
+      expect(TestBed.inject(NotificationService).notice()).toEqual({
+        kind: 'success',
+        text: 'Alert for SG810AJ added.',
+      });
+    });
+
+    it.each(['', 'A', 'SG-810AJ', 'ABCDEFGHIJK'])('refuses the plate "%s"', async (plate) => {
+      await type('plate', plate);
+      await submit();
+
+      http.expectNone({ method: 'POST', url: URL });
+      expect(text()).toContain('Enter 2 to 10 letters and digits');
+      expect(field('plate').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('refuses a description over 500 characters', async () => {
+      await type('plate', 'SG810AJ');
+      await type('alert-text', 'x'.repeat(501));
+      await submit();
+
+      http.expectNone({ method: 'POST', url: URL });
+      expect(text()).toContain('Use at most 500 characters.');
+    });
+
+    it('says that the plate already has an alert until the plate is changed', async () => {
+      await type('plate', 'WA1234');
+      await submit();
+      createRequest().flush(
+        { code: 'ALERT_ALREADY_EXISTS' },
+        { status: 409, statusText: 'Conflict' },
+      );
+      await render();
+      expect(text()).toContain('An alert for this plate already exists.');
+
+      await type('plate', 'WA12345');
+      expect(text()).not.toContain('An alert for this plate already exists.');
+      await submit();
+      expect(createRequest().request.body.plate).toBe('WA12345');
+    });
+
+    it('keeps what was typed when the connection is lost, so it can be sent again', async () => {
+      await type('plate', 'SG810AJ');
+      await submit();
+      createRequest().error(new ProgressEvent('error'));
+      await render();
+
+      expect(field('plate').value).toBe('SG810AJ');
+      expect(TestBed.inject(NotificationService).notice()?.kind).toBe('error');
+      expect(text()).not.toContain('The alert could not be added.');
+      await submit();
+      createRequest();
+    });
+
+    it('shows its own message for another refusal', async () => {
+      await type('plate', 'SG810AJ');
+      await submit();
+      createRequest().flush({ code: 'INVALID_REQUEST' }, { status: 400, statusText: 'x' });
+      await render();
+
+      expect(text()).toContain('The alert could not be added.');
+    });
+
+    it('closes on Cancel without sending anything', async () => {
+      await type('plate', 'SG810AJ');
+      button('Cancel').click();
+      await render();
+
+      expect(formIsOpen()).toBe(false);
+      http.expectNone({ method: 'POST', url: URL });
+    });
+  });
 });

@@ -4,6 +4,24 @@
   </div>
 
   <div class="panel-body">
+    @if (adding()) {
+      <app-alert-form (created)="showCreated($event)" (cancelled)="adding.set(false)" />
+    } @else {
+      <button type="button" class="add" (click)="adding.set(true)">Add alert</button>
+    }
+
+    <div class="search">
+      <label for="search">Find a plate</label>
+      <input
+        id="search"
+        type="search"
+        [formControl]="search"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Starts with…"
+      />
+    </div>
+
     @if (error() !== null) {
       <p class="failure">
         {{ error() }}
@@ -11,7 +29,13 @@
       </p>
     } @else if (list(); as list) {
       @if (list.items.length === 0) {
-        <p class="empty">No alerts yet.</p>
+        <p class="empty">
+          @if (platePrefix(); as prefix) {
+            No alerts for plates starting with {{ prefix }}.
+          } @else {
+            No alerts yet.
+          }
+        </p>
       } @else {
         <div class="table-scroll" [attr.aria-busy]="loading()">
           <table>

@@ -5,6 +5,52 @@
   flex: 1 1 auto;
 }
 
+.add {
+  margin-bottom: 1.5rem;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 14rem;
+  margin-bottom: 1rem;
+
+  label {
+    color: var(--app-color-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  input {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    box-sizing: border-box;
+    border: 1px solid var(--app-color-border);
+    border-radius: 0;
+    background: var(--app-color-input);
+    color: var(--app-color-brand);
+    font-family: var(--app-font-display);
+    font-size: 1.15rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+    &::placeholder {
+      color: var(--app-color-muted);
+      letter-spacing: 0.04em;
+      text-transform: none;
+    }
+
+    &:focus {
+      outline: none;
+      border-color: var(--app-color-accent);
+      box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+    }
+  }
+}
+
 /* On narrow screens the table scrolls sideways inside its box. */
 .table-scroll {
   overflow-x: auto;

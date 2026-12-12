@@ -2,22 +2,35 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { debounceTime, filter, map, Subscription } from 'rxjs';
 import {
   AlertPage,
+  AlertResponse,
   AlertsService,
   AlertSortField,
   SortDirection,
 } from '../../../../api/generated/operations';
 import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
+import { AlertForm } from '../../components/alert-form/alert-form';
 
 const PAGE_SIZE = 20;
+const SEARCH_DELAY_MS = 250;
+const MAX_PLATE_LENGTH = 10;
+
+/** The API takes the beginning of a plate in capitals, without spaces or dashes. */
+function toPlatePrefix(text: string): string {
+  return text
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, MAX_PLATE_LENGTH);
+}
 
 /** View 6: the alert list of the account, one page at a time (GET /api/v1/alerts). */
 @Component({
   selector: 'app-alerts-page',
-  imports: [DatePipe],
+  imports: [AlertForm, DatePipe, ReactiveFormsModule],
   templateUrl: './alerts-page.html',
   styleUrl: './alerts-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,7 +49,26 @@ export class AlertsPage {
   protected readonly loading = signal(true);
   protected readonly error = signal<string | null>(null);
 
+  /** The form for a new alert is open. */
+  protected readonly adding = signal(false);
+
+  protected readonly search = new FormControl('', { nonNullable: true });
+  /** The beginning of the plate the list is narrowed to; empty shows every alert. */
+  protected readonly platePrefix = signal('');
+
   constructor() {
+    this.search.valueChanges
+      .pipe(
+        // Asks once the typing pauses, not after every letter.
+        debounceTime(SEARCH_DELAY_MS),
+        map(toPlatePrefix),
+        filter((prefix) => prefix !== this.platePrefix()),
+        takeUntilDestroyed(),
+      )
+      .subscribe((prefix) => {
+        this.platePrefix.set(prefix);
+        this.load(0);
+      });
     this.load(0);
   }
 
@@ -55,6 +87,18 @@ export class AlertsPage {
     return this.direction() === SortDirection.Asc ? 'ascending' : 'descending';
   }
 
+  /** Newest first puts the new alert at the top of the list. */
+  protected showCreated(alert: AlertResponse): void {
+    this.adding.set(false);
+    // The new alert may not match what was searched for.
+    this.search.setValue('', { emitEvent: false });
+    this.platePrefix.set('');
+    this.sort.set(AlertSortField.CreatedAt);
+    this.direction.set(SortDirection.Desc);
+    this.load(0);
+    this.notifications.success(`Alert for ${alert.plate} added.`);
+  }
+
   protected load(pageNumber: number): void {
     // A slow earlier answer must not replace the newer one.
     this.request?.unsubscribe();
@@ -64,7 +108,13 @@ export class AlertsPage {
     this.error.set(null);
 
     this.request = this.alertsService
-      .listAlerts(pageNumber, PAGE_SIZE, this.sort(), this.direction())
+      .listAlerts(
+        pageNumber,
+        PAGE_SIZE,
+        this.sort(),
+        this.direction(),
+        this.platePrefix() || undefined,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {

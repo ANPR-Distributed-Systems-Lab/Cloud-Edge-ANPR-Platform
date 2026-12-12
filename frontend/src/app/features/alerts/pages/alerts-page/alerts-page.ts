@@ -14,6 +14,7 @@ import {
 import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
 import { AlertForm } from '../../components/alert-form/alert-form';
+import { AlertTextForm } from '../../components/alert-text-form/alert-text-form';
 
 const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 250;
@@ -30,7 +31,7 @@ function toPlatePrefix(text: string): string {
 /** View 6: the alert list of the account, one page at a time (GET /api/v1/alerts). */
 @Component({
   selector: 'app-alerts-page',
-  imports: [AlertForm, DatePipe, ReactiveFormsModule],
+  imports: [AlertForm, AlertTextForm, DatePipe, ReactiveFormsModule],
   templateUrl: './alerts-page.html',
   styleUrl: './alerts-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +52,8 @@ export class AlertsPage {
 
   /** The form for a new alert is open. */
   protected readonly adding = signal(false);
+  /** Id of the alert whose description is being changed. */
+  protected readonly editing = signal<string | null>(null);
 
   protected readonly search = new FormControl('', { nonNullable: true });
   /** The beginning of the plate the list is narrowed to; empty shows every alert. */
@@ -99,10 +102,24 @@ export class AlertsPage {
     this.notifications.success(`Alert for ${alert.plate} added.`);
   }
 
+  protected showSaved(saved: AlertResponse): void {
+    this.editing.set(null);
+    // The order does not depend on the description, so only the row changes.
+    this.list.update(
+      (list) =>
+        list && {
+          ...list,
+          items: list.items.map((alert) => (alert.alertId === saved.alertId ? saved : alert)),
+        },
+    );
+    this.notifications.success(`Alert for ${saved.plate} saved.`);
+  }
+
   protected load(pageNumber: number): void {
     // A slow earlier answer must not replace the newer one.
     this.request?.unsubscribe();
     this.notifications.clear();
+    this.editing.set(null);
     this.pageNumber.set(pageNumber);
     this.loading.set(true);
     this.error.set(null);

@@ -302,6 +302,133 @@ describe('AlertsPage', () => {
     });
   });
 
+  describe('changing the description', () => {
+    beforeEach(async () => {
+      await answer(pageOf([alert('SG810AJ', { version: 3 }), alert('WA1234')]));
+      edit('SG810AJ');
+      await render();
+    });
+
+    function edit(plate: string): void {
+      fixture.nativeElement.querySelector(`[aria-label="Edit ${plate}"]`).click();
+    }
+
+    function textarea(): HTMLTextAreaElement | null {
+      return fixture.nativeElement.querySelector('app-alert-text-form textarea');
+    }
+
+    async function save(value: string): Promise<void> {
+      textarea()!.value = value;
+      textarea()!.dispatchEvent(new Event('input'));
+      button('Save').click();
+      await render();
+    }
+
+    function updateRequest(): TestRequest {
+      return http.expectOne({ method: 'PUT', url: `${URL}/id-SG810AJ` });
+    }
+
+    async function refuse(status: number, code: string): Promise<void> {
+      updateRequest().flush({ code }, { status, statusText: 'x' });
+      await render();
+    }
+
+    it('starts with the current description and sends the new one with the version', async () => {
+      expect(textarea()!.value).toBe('Stolen, black VW');
+
+      await save(' Found ');
+
+      expect(updateRequest().request.body).toEqual({ alertText: 'Found', version: 3 });
+    });
+
+    it('changes only the row, and the next change sends the new version', async () => {
+      await save('Found');
+      updateRequest().flush(alert('SG810AJ', { alertText: 'Found', version: 4 }));
+      await render();
+
+      expect(textarea()).toBeNull();
+      expect(cells()[1]).toBe('Found');
+      expect(text()).toContain('WA1234');
+      expect(TestBed.inject(NotificationService).notice()?.text).toBe('Alert for SG810AJ saved.');
+
+      edit('SG810AJ');
+      await render();
+      await save('Found again');
+      expect(updateRequest().request.body.version).toBe(4);
+    });
+
+    it('leaves out a cleared description', async () => {
+      await save('  ');
+      const request = updateRequest();
+      expect(JSON.parse(JSON.stringify(request.request.body))).toEqual({ version: 3 });
+      request.flush(alert('SG810AJ', { alertText: null, version: 4 }));
+      await render();
+
+      expect(cells()[1]).toBe('–');
+    });
+
+    it('keeps the text after a conflict and offers the current list', async () => {
+      await save('Found');
+      await refuse(409, 'CONCURRENT_MODIFICATION');
+      expect(text()).toContain('Someone else changed this alert. Your text was not saved.');
+      expect(textarea()!.value).toBe('Found');
+
+      button('Refresh the list').click();
+      await answer(pageOf([alert('SG810AJ', { alertText: 'Theirs', version: 4 })]));
+      expect(textarea()).toBeNull();
+      expect(cells()[1]).toBe('Theirs');
+    });
+
+    it('says that the alert was deleted in the meantime', async () => {
+      await save('Found');
+      await refuse(404, 'ALERT_NOT_FOUND');
+
+      expect(text()).toContain('This alert no longer exists.');
+      expect(button('Refresh the list')).toBeTruthy();
+    });
+
+    it('refuses a description over 500 characters', async () => {
+      await save('x'.repeat(501));
+
+      http.expectNone({ method: 'PUT' });
+      expect(text()).toContain('Use at most 500 characters.');
+    });
+
+    it('keeps the text when the connection is lost, so it can be saved again', async () => {
+      await save('Found');
+      updateRequest().error(new ProgressEvent('error'));
+      await render();
+
+      expect(textarea()!.value).toBe('Found');
+      expect(text()).not.toContain('The description could not be saved.');
+      button('Save').click();
+      updateRequest();
+    });
+
+    it('shows its own message for another refusal', async () => {
+      await save('Found');
+      await refuse(400, 'VALIDATION_FAILED');
+
+      expect(text()).toContain('The description could not be saved.');
+    });
+
+    it('closes on Cancel without sending anything', async () => {
+      button('Cancel').click();
+      await render();
+
+      expect(textarea()).toBeNull();
+      http.expectNone({ method: 'PUT' });
+    });
+
+    it('closes when the list is sorted', async () => {
+      button('Created').click();
+      await answer(pageOf([alert('SG810AJ')]));
+
+      expect(textarea()).toBeNull();
+      http.expectNone({ method: 'PUT' });
+    });
+  });
+
   describe('adding an alert', () => {
     beforeEach(async () => {
       await answer(pageOf([alert('WA1234')]));

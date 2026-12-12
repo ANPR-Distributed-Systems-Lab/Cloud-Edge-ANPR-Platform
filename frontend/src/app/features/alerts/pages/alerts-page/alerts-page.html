@@ -51,16 +51,39 @@
                     Last triggered
                   </button>
                 </th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
               @for (alert of list.items; track alert.alertId) {
                 <tr>
                   <th scope="row">{{ alert.plate }}</th>
-                  <td class="description">{{ alert.alertText ?? '–' }}</td>
+                  <td class="description">
+                    @if (editing() === alert.alertId) {
+                      <app-alert-text-form
+                        [alert]="alert"
+                        (saved)="showSaved($event)"
+                        (cancelled)="editing.set(null)"
+                        (refresh)="load(pageNumber())"
+                      />
+                    } @else {
+                      {{ alert.alertText ?? '–' }}
+                    }
+                  </td>
                   <td>{{ alert.createdAt | date: 'medium' }}</td>
                   <td>
                     {{ alert.lastDetectedAt ? (alert.lastDetectedAt | date: 'medium') : 'Never' }}
+                  </td>
+                  <td>
+                    @if (editing() !== alert.alertId) {
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Edit ' + alert.plate"
+                        (click)="editing.set(alert.alertId)"
+                      >
+                        Edit
+                      </button>
+                    }
                   </td>
                 </tr>
               }

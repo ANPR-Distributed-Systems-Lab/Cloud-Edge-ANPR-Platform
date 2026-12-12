@@ -20,7 +20,7 @@ import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
 
 const PLATE_PATTERN = /^[A-Z0-9]{2,10}$/;
-const MAX_TEXT_LENGTH = 500;
+export const MAX_TEXT_LENGTH = 500;
 const ALERT_ALREADY_EXISTS = 'ALERT_ALREADY_EXISTS';
 
 /** People write "sg 810aj"; the API takes SG810AJ. */

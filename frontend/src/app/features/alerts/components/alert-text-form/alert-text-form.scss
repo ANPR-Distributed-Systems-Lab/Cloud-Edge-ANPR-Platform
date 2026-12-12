@@ -1,0 +1,49 @@
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.4rem 0;
+}
+
+textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border);
+  border-radius: 0;
+  background: var(--app-color-input);
+  color: var(--app-color-brand);
+  font: inherit;
+  letter-spacing: inherit;
+  resize: vertical;
+
+  &:focus {
+    outline: none;
+    border-color: var(--app-color-accent);
+    box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+  }
+
+  /* aria-invalid drives both the screen reader and the red frame, so the two never disagree. */
+  &[aria-invalid='true'] {
+    border-color: var(--app-color-error);
+  }
+}
+
+.error {
+  margin: 0;
+  color: var(--app-color-error);
+  font-family: var(--app-font-body);
+  font-size: 0.85rem;
+  letter-spacing: normal;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}

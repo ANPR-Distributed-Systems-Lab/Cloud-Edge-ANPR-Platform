@@ -1,7 +1,33 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AuthService } from '../../../../core/auth.service';
+import { AuthService, SignInResult } from '../../../../core/auth.service';
+
+/** The password policy of the Cognito user pool (infrastructure/modules/cognito-user-pool). */
+const PASSWORD_POLICY = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{12,}$/;
+
+/** The names of the sign-in errors of Cognito and Amplify this page tells apart. */
+enum SignInError {
+  NotAuthorized = 'NotAuthorizedException',
+  UserNotFound = 'UserNotFoundException',
+  InvalidPassword = 'InvalidPasswordException',
+  LimitExceeded = 'LimitExceededException',
+  TooManyRequests = 'TooManyRequestsException',
+  SessionLost = 'SignInException',
+  Network = 'NetworkError',
+}
+
+/** Cognito reports these as NotAuthorized too, so only the text tells them from a wrong password. */
+const ATTEMPTS_EXCEEDED = /attempts exceeded/i;
+const TEMPORARY_PASSWORD_EXPIRED = /temporary password has expired/i;
+
+const passwordsMatch: ValidatorFn = (form) =>
+  form.value.password === form.value.repeated ? null : { mismatch: true };
 
 @Component({
   selector: 'app-login-page',
@@ -15,10 +41,20 @@ export class LoginPage {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  protected readonly form = inject(NonNullableFormBuilder).group({
+  private readonly fb = inject(NonNullableFormBuilder);
+
+  protected readonly form = this.fb.group({
     username: ['', Validators.required],
     password: ['', Validators.required],
   });
+  protected readonly newPasswordForm = this.fb.group(
+    {
+      password: ['', [Validators.required, Validators.pattern(PASSWORD_POLICY)]],
+      repeated: [''],
+    },
+    { validators: passwordsMatch },
+  );
+  protected readonly newPasswordRequired = signal(false);
   protected readonly signingIn = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -32,11 +68,40 @@ export class LoginPage {
     this.error.set(null);
     const { username, password } = this.form.getRawValue();
     try {
-      await this.auth.signIn(username.trim(), password);
+      const result = await this.auth.signIn(username.trim(), password);
+      if (result === SignInResult.NewPasswordRequired) {
+        this.newPasswordRequired.set(true);
+        this.form.controls.password.reset();
+        return;
+      }
       await this.router.navigateByUrl(this.returnUrl());
     } catch (error) {
       this.error.set(signInMessage(error));
       this.form.controls.password.reset();
+    } finally {
+      this.signingIn.set(false);
+    }
+  }
+
+  protected async submitNewPassword(): Promise<void> {
+    if (this.newPasswordForm.invalid || this.signingIn()) {
+      this.newPasswordForm.markAllAsTouched();
+      return;
+    }
+
+    this.signingIn.set(true);
+    this.error.set(null);
+    try {
+      await this.auth.confirmNewPassword(this.newPasswordForm.getRawValue().password);
+      await this.router.navigateByUrl(this.returnUrl());
+    } catch (error) {
+      if (isSignInExpired(error)) {
+        this.newPasswordRequired.set(false);
+        this.error.set('Sign-in took too long. Please start again.');
+      } else {
+        this.error.set(signInMessage(error));
+      }
+      this.newPasswordForm.reset();
     } finally {
       this.signingIn.set(false);
     }
@@ -48,13 +113,34 @@ export class LoginPage {
   }
 }
 
+/** Cognito waits 3 minutes for the new password; after that the sign-in starts from the beginning. */
+function isSignInExpired(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.name === SignInError.NotAuthorized || error.name === SignInError.SessionLost)
+  );
+}
+
 function signInMessage(error: unknown): string {
-  const name = error instanceof Error ? error.name : '';
-  if (name === 'NotAuthorizedException' || name === 'UserNotFoundException') {
-    return 'Wrong username or password.';
+  const { name, message } = error instanceof Error ? error : new Error();
+  switch (name) {
+    case SignInError.NotAuthorized:
+    case SignInError.UserNotFound:
+      if (ATTEMPTS_EXCEEDED.test(message)) {
+        return 'Too many attempts. Wait a few minutes and try again.';
+      }
+      if (TEMPORARY_PASSWORD_EXPIRED.test(message)) {
+        return 'Your temporary password has expired. Ask the administrator for a new one.';
+      }
+      return 'Wrong username or password.';
+    case SignInError.LimitExceeded:
+    case SignInError.TooManyRequests:
+      return 'Too many attempts. Wait a few minutes and try again.';
+    case SignInError.InvalidPassword:
+      return 'This password was not accepted. Please choose a different one.';
+    case SignInError.Network:
+      return 'Cannot reach the sign-in service. Please check your internet connection.';
+    default:
+      return 'Sign-in failed. Please try again.';
   }
-  if (name === 'NetworkError') {
-    return 'Cannot reach the sign-in service. Please check your internet connection.';
-  }
-  return 'Sign-in failed. Please try again.';
 }

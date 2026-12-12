@@ -1,48 +1,100 @@
 <section class="login" aria-labelledby="login-title">
-  <h1 id="login-title">Sign in</h1>
+  @if (newPasswordRequired()) {
+    <h1 id="login-title">New password</h1>
 
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <div class="field">
-      <label for="username">Username</label>
-      <input
-        id="username"
-        formControlName="username"
-        autocomplete="username"
-        autocapitalize="none"
-        spellcheck="false"
-        [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
-        aria-describedby="username-error"
-      />
-      <p class="error" id="username-error">
-        @if (form.controls.username.touched && form.controls.username.invalid) {
-          Enter your username.
-        }
-      </p>
-    </div>
+    <form [formGroup]="newPasswordForm" (ngSubmit)="submitNewPassword()" novalidate>
+      @let password = newPasswordForm.controls.password;
+      @let repeated = newPasswordForm.controls.repeated;
+      <div class="field">
+        <label for="new-password">New password</label>
+        <input
+          id="new-password"
+          type="password"
+          formControlName="password"
+          autocomplete="new-password"
+          [attr.aria-invalid]="password.touched && password.invalid"
+          aria-describedby="new-password-error"
+        />
+        <p class="error" id="new-password-error">
+          @if (password.touched && password.invalid) {
+            Use at least 12 characters with a small and a capital letter, a digit and a symbol.
+          }
+        </p>
+      </div>
 
-    <div class="field">
-      <label for="password">Password</label>
-      <input
-        id="password"
-        type="password"
-        formControlName="password"
-        autocomplete="current-password"
-        [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
-        aria-describedby="password-error"
-      />
-      <p class="error" id="password-error">
-        @if (form.controls.password.touched && form.controls.password.invalid) {
-          Enter your password.
-        }
-      </p>
-    </div>
+      <div class="field">
+        <label for="repeated-password">Repeat the password</label>
+        <input
+          id="repeated-password"
+          type="password"
+          formControlName="repeated"
+          autocomplete="new-password"
+          [attr.aria-invalid]="repeated.touched && newPasswordForm.hasError('mismatch')"
+          aria-describedby="repeated-password-error"
+        />
+        <p class="error" id="repeated-password-error">
+          @if (repeated.touched && newPasswordForm.hasError('mismatch')) {
+            The passwords are not the same.
+          }
+        </p>
+      </div>
 
-    @if (error(); as error) {
-      <p class="failure" role="alert">{{ error }}</p>
-    }
+      @if (error(); as error) {
+        <p class="failure" role="alert">{{ error }}</p>
+      }
 
-    <button type="submit" [disabled]="signingIn()">
-      {{ signingIn() ? 'Signing in…' : 'Sign in' }}
-    </button>
-  </form>
+      <button type="submit" [disabled]="signingIn()">
+        {{ signingIn() ? 'Saving…' : 'Save and sign in' }}
+      </button>
+    </form>
+  } @else {
+    <h1 id="login-title">Sign in</h1>
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="field">
+        <label for="username">Username</label>
+        <input
+          id="username"
+          formControlName="username"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          [attr.aria-invalid]="form.controls.username.touched && form.controls.username.invalid"
+          aria-describedby="username-error"
+        />
+        <p class="error" id="username-error">
+          @if (form.controls.username.touched && form.controls.username.invalid) {
+            Enter your username.
+          }
+        </p>
+      </div>
+
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          aria-describedby="password-error"
+        />
+        <p class="error" id="password-error">
+          @if (form.controls.password.touched && form.controls.password.invalid) {
+            Enter your password.
+          }
+        </p>
+      </div>
+
+      @if (error(); as error) {
+        <p class="failure" role="alert">{{ error }}</p>
+      }
+
+      <button type="submit" [disabled]="signingIn()">
+        {{ signingIn() ? 'Signing in…' : 'Sign in' }}
+      </button>
+
+      <p class="hint">Forgot your password? Ask the administrator to reset it.</p>
+    </form>
+  }
 </section>

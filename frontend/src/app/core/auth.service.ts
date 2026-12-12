@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Amplify } from 'aws-amplify';
 import {
+  confirmSignIn as amplifyConfirmSignIn,
   fetchAuthSession,
   signIn as amplifySignIn,
   SignInOutput,
@@ -13,6 +14,13 @@ import { sessionStorage as amplifySessionStorage } from 'aws-amplify/utils';
 
 /** The name of the error Amplify throws when the tab still holds the tokens of a session. */
 const ALREADY_SIGNED_IN_ERROR = 'UserAlreadyAuthenticatedException';
+
+const NEW_PASSWORD_STEP = 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED';
+
+export enum SignInResult {
+  Done,
+  NewPasswordRequired,
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -39,8 +47,20 @@ export class AuthService {
     this.signedInState.set(await this.hasSession());
   }
 
-  async signIn(username: string, password: string): Promise<void> {
+  async signIn(username: string, password: string): Promise<SignInResult> {
     const { isSignedIn, nextStep } = await this.startSignIn(username, password);
+    if (nextStep.signInStep === NEW_PASSWORD_STEP) {
+      return SignInResult.NewPasswordRequired;
+    }
+    if (!isSignedIn) {
+      throw new Error(`Sign-in needs a further step: ${nextStep.signInStep}.`);
+    }
+    this.signedInState.set(true);
+    return SignInResult.Done;
+  }
+
+  async confirmNewPassword(newPassword: string): Promise<void> {
+    const { isSignedIn, nextStep } = await amplifyConfirmSignIn({ challengeResponse: newPassword });
     if (!isSignedIn) {
       throw new Error(`Sign-in needs a further step: ${nextStep.signInStep}.`);
     }

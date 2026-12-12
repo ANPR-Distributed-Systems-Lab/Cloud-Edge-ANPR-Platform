@@ -84,6 +84,12 @@ input {
   color: var(--app-color-error);
 }
 
+.hint {
+  margin: 0;
+  color: var(--app-color-muted);
+  font-size: 0.85rem;
+}
+
 button {
   min-height: 44px;
   margin-top: 0.5rem;

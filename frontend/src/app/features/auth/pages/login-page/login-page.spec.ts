@@ -1,21 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { AuthService } from '../../../../core/auth.service';
+import { AuthService, SignInResult } from '../../../../core/auth.service';
 import { LoginPage } from './login-page';
+
+const NEW_PASSWORD = 'My-new-password-1';
 
 describe('LoginPage', () => {
   let fixture: ComponentFixture<LoginPage>;
   let page: HTMLElement;
-  let signIn: ReturnType<typeof vi.fn<(username: string, password: string) => Promise<void>>>;
+  let signIn: ReturnType<typeof vi.fn<AuthService['signIn']>>;
+  let confirmNewPassword: ReturnType<typeof vi.fn<AuthService['confirmNewPassword']>>;
   let navigateByUrl: ReturnType<typeof vi.spyOn>;
 
   async function setUp(returnUrl: string | null = null): Promise<void> {
-    signIn = vi.fn(async () => undefined);
+    signIn = vi.fn(async () => SignInResult.Done);
+    confirmNewPassword = vi.fn(async () => undefined);
     TestBed.configureTestingModule({
       imports: [LoginPage],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { signIn } },
+        { provide: AuthService, useValue: { signIn, confirmNewPassword } },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -51,10 +55,31 @@ describe('LoginPage', () => {
     await render();
   }
 
-  function failWith(name: string): void {
-    const error = new Error('x');
-    error.name = name;
-    signIn.mockRejectedValue(error);
+  function errorNamed(name: string, message = 'x'): Error {
+    return Object.assign(new Error(message), { name });
+  }
+
+  function title(): string | undefined {
+    return page.querySelector('h1')?.textContent?.trim();
+  }
+
+  function alerts(): (string | undefined)[] {
+    return [...page.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent?.trim());
+  }
+
+  /** Signs in with a temporary password, so the page asks for a new one. */
+  async function reachNewPassword(returnUrl: string | null = null): Promise<void> {
+    await setUp(returnUrl);
+    signIn.mockResolvedValue(SignInResult.NewPasswordRequired);
+    type('username', 'anna');
+    type('password', 'temporary');
+    await submit();
+  }
+
+  async function submitNewPassword(password: string, repeated: string): Promise<void> {
+    type('new-password', password);
+    type('repeated-password', repeated);
+    await submit();
   }
 
   it('asks for both fields and does not sign in with an empty form', async () => {
@@ -93,24 +118,111 @@ describe('LoginPage', () => {
   );
 
   it.each([
-    ['NotAuthorizedException', 'Wrong username or password.'],
-    ['UserNotFoundException', 'Wrong username or password.'],
-    ['NetworkError', 'Cannot reach the sign-in service. Please check your internet connection.'],
-    ['SomethingElse', 'Sign-in failed. Please try again.'],
-  ])('tells about %s once and clears the password', async (name, message) => {
+    ['NotAuthorizedException', 'Incorrect username or password.', 'Wrong username or password.'],
+    ['UserNotFoundException', 'x', 'Wrong username or password.'],
+    [
+      'NotAuthorizedException',
+      'Password attempts exceeded',
+      'Too many attempts. Wait a few minutes and try again.',
+    ],
+    ['TooManyRequestsException', 'x', 'Too many attempts. Wait a few minutes and try again.'],
+    ['LimitExceededException', 'x', 'Too many attempts. Wait a few minutes and try again.'],
+    [
+      'NotAuthorizedException',
+      'Temporary password has expired and must be reset by an administrator.',
+      'Your temporary password has expired. Ask the administrator for a new one.',
+    ],
+    [
+      'NetworkError',
+      'x',
+      'Cannot reach the sign-in service. Please check your internet connection.',
+    ],
+    ['SomethingElse', 'x', 'Sign-in failed. Please try again.'],
+  ])('tells about %s (%s) once and clears the password', async (name, cause, message) => {
     await setUp();
-    failWith(name);
+    signIn.mockRejectedValue(errorNamed(name, cause));
     type('username', 'anna');
     type('password', 'wrong');
 
     await submit();
 
-    const alerts = page.querySelectorAll('[role="alert"]');
-    expect(alerts.length).toBe(1);
-    expect(alerts[0].textContent?.trim()).toBe(message);
+    expect(alerts()).toEqual([message]);
     expect(input('password').value).toBe('');
     expect(input('username').value).toBe('anna');
     expect(navigateByUrl).not.toHaveBeenCalled();
     expect((page.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('asks for a new password after a temporary one and then goes back to the remembered page', async () => {
+    await reachNewPassword('/live-feed');
+
+    expect(title()).toBe('New password');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    await submitNewPassword(NEW_PASSWORD, NEW_PASSWORD);
+
+    expect(confirmNewPassword).toHaveBeenCalledWith(NEW_PASSWORD);
+    expect(navigateByUrl).toHaveBeenCalledWith('/live-feed');
+  });
+
+  it.each([
+    ['too short', 'Short-1'],
+    ['without a small letter', 'MY-NEW-PASSWORD-1'],
+    ['without a capital letter', 'my-new-password-1'],
+    ['without a digit', 'My-new-password'],
+    ['without a symbol', 'MyNewPassword1'],
+  ])('does not send a new password %s', async (_rule, password) => {
+    await reachNewPassword();
+
+    await submitNewPassword(password, password);
+
+    expect(page.querySelector('#new-password-error')?.textContent).toContain(
+      'Use at least 12 characters',
+    );
+    expect(confirmNewPassword).not.toHaveBeenCalled();
+  });
+
+  it('does not send a new password that was repeated differently', async () => {
+    await reachNewPassword();
+
+    await submitNewPassword(NEW_PASSWORD, 'My-new-password-2');
+
+    expect(page.querySelector('#repeated-password-error')?.textContent).toContain(
+      'The passwords are not the same.',
+    );
+    expect(confirmNewPassword).not.toHaveBeenCalled();
+  });
+
+  it('lets the user choose another password when Cognito refuses the new one', async () => {
+    await reachNewPassword();
+    confirmNewPassword.mockRejectedValue(errorNamed('InvalidPasswordException'));
+
+    await submitNewPassword(NEW_PASSWORD, NEW_PASSWORD);
+
+    expect(title()).toBe('New password');
+    expect(alerts()).toEqual(['This password was not accepted. Please choose a different one.']);
+    expect(input('new-password').value).toBe('');
+    expect(navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it.each(['NotAuthorizedException', 'SignInException'])(
+    'starts again, without the old passwords, when the sign-in expired (%s)',
+    async (name) => {
+      await reachNewPassword();
+      confirmNewPassword.mockRejectedValue(errorNamed(name));
+
+      await submitNewPassword(NEW_PASSWORD, NEW_PASSWORD);
+
+      expect(title()).toBe('Sign in');
+      expect(alerts()).toEqual(['Sign-in took too long. Please start again.']);
+      expect(input('username').value).toBe('anna');
+      expect(input('password').value).toBe('');
+    },
+  );
+
+  it('tells whom to ask about a forgotten password', async () => {
+    await setUp();
+
+    expect(page.textContent).toContain('Forgot your password? Ask the administrator to reset it.');
   });
 });

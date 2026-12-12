@@ -429,6 +429,114 @@ describe('AlertsPage', () => {
     });
   });
 
+  describe('deleting an alert', () => {
+    async function ask(plate: string): Promise<void> {
+      fixture.nativeElement.querySelector(`[aria-label="Delete ${plate}"]`).click();
+      await render();
+    }
+
+    async function confirm(): Promise<void> {
+      fixture.nativeElement.querySelector('.danger').click();
+      await render();
+    }
+
+    function deleteRequest(): TestRequest {
+      return http.expectOne({ method: 'DELETE', url: `${URL}/id-SG810AJ` });
+    }
+
+    it('asks first and sends nothing until it is confirmed', async () => {
+      await answer(pageOf([alert('SG810AJ'), alert('WA1234')]));
+
+      await ask('SG810AJ');
+
+      expect(text()).toContain('Delete SG810AJ?');
+      http.expectNone({ method: 'DELETE' });
+    });
+
+    it('deletes the alert and reads the same page again', async () => {
+      await answer(pageOf([alert('KR5555X')], 0, 2));
+      button('Next').click();
+      await answer(pageOf([alert('SG810AJ'), alert('WA1234')], 1, 2));
+
+      await ask('SG810AJ');
+      await confirm();
+      deleteRequest().flush(null, { status: 204, statusText: 'No Content' });
+      const reload = listRequest();
+      expect(reload.request.params.get('page')).toBe('1');
+      reload.flush(pageOf([alert('WA1234')], 1, 2));
+      await render();
+
+      expect(text()).not.toContain('SG810AJ');
+      expect(text()).toContain('WA1234');
+      expect(TestBed.inject(NotificationService).notice()).toEqual({
+        kind: 'success',
+        text: 'Alert for SG810AJ deleted.',
+      });
+    });
+
+    it('goes back a page after the last alert of the last page', async () => {
+      await answer(pageOf([alert('WA1234')], 0, 2));
+      button('Next').click();
+      await answer(pageOf([alert('SG810AJ')], 1, 2));
+
+      await ask('SG810AJ');
+      await confirm();
+      deleteRequest().flush(null, { status: 204, statusText: 'No Content' });
+
+      expect(listRequest().request.params.get('page')).toBe('0');
+    });
+
+    it('treats an alert someone else already deleted as deleted', async () => {
+      await answer(pageOf([alert('SG810AJ'), alert('WA1234')]));
+
+      await ask('SG810AJ');
+      await confirm();
+      deleteRequest().flush({ code: 'ALERT_NOT_FOUND' }, { status: 404, statusText: 'x' });
+      await answer(pageOf([alert('WA1234')]));
+
+      expect(text()).not.toContain('SG810AJ');
+      expect(TestBed.inject(NotificationService).notice()?.kind).toBe('success');
+    });
+
+    it('keeps the alert when the connection is lost, so it can be tried again', async () => {
+      await answer(pageOf([alert('SG810AJ')]));
+      await ask('SG810AJ');
+      await confirm();
+      deleteRequest().error(new ProgressEvent('error'));
+      await render();
+
+      expect(text()).toContain('Delete SG810AJ?');
+      expect(TestBed.inject(NotificationService).notice()?.text).toContain(
+        'Cannot reach the server.',
+      );
+      await confirm();
+      deleteRequest();
+    });
+
+    it('shows its own message for another refusal', async () => {
+      await answer(pageOf([alert('SG810AJ')]));
+      await ask('SG810AJ');
+      await confirm();
+      deleteRequest().flush({ code: 'INVALID_REQUEST' }, { status: 400, statusText: 'x' });
+
+      expect(TestBed.inject(NotificationService).notice()).toEqual({
+        kind: 'error',
+        text: 'The alert could not be deleted.',
+      });
+    });
+
+    it('closes the question on Cancel without sending anything', async () => {
+      await answer(pageOf([alert('SG810AJ')]));
+      await ask('SG810AJ');
+
+      button('Cancel').click();
+      await render();
+
+      expect(text()).not.toContain('Delete SG810AJ?');
+      http.expectNone({ method: 'DELETE' });
+    });
+  });
+
   describe('adding an alert', () => {
     beforeEach(async () => {
       await answer(pageOf([alert('WA1234')]));

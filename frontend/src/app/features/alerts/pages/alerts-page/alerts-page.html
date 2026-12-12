@@ -75,14 +75,36 @@
                     {{ alert.lastDetectedAt ? (alert.lastDetectedAt | date: 'medium') : 'Never' }}
                   </td>
                   <td>
-                    @if (editing() !== alert.alertId) {
-                      <button
-                        type="button"
-                        [attr.aria-label]="'Edit ' + alert.plate"
-                        (click)="editing.set(alert.alertId)"
-                      >
-                        Edit
-                      </button>
+                    @if (confirming() === alert.alertId) {
+                      <p class="question">Delete {{ alert.plate }}?</p>
+                      <div class="actions">
+                        <button
+                          type="button"
+                          class="danger"
+                          [disabled]="deleting()"
+                          (click)="delete(alert)"
+                        >
+                          {{ deleting() ? 'Deleting…' : 'Delete' }}
+                        </button>
+                        <button type="button" (click)="confirming.set(null)">Cancel</button>
+                      </div>
+                    } @else if (editing() !== alert.alertId) {
+                      <div class="actions">
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Edit ' + alert.plate"
+                          (click)="editing.set(alert.alertId)"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Delete ' + alert.plate"
+                          (click)="confirming.set(alert.alertId)"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     }
                   </td>
                 </tr>

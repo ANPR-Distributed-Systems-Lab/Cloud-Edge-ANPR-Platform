@@ -126,9 +126,30 @@ tbody tr:hover {
 
 /* Up to 500 characters: it wraps instead of widening the table. */
 .description {
-  min-width: 14rem;
+  min-width: 11rem;
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  button {
+    padding-inline: 0.75rem;
+  }
+}
+
+/* Above its buttons, so the column stays as narrow as in the other rows. */
+.question {
+  margin: 0.25rem 0 0.4rem;
+}
+
+/* The one button that cannot be undone. */
+.danger {
+  border-color: var(--app-color-alert);
+  color: var(--app-color-alert);
 }
 
 .pages {

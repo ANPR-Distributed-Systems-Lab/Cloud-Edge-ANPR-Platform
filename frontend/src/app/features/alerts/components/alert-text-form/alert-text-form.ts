@@ -17,7 +17,7 @@ import { NotificationService } from '../../../../core/notification.service';
 import { MAX_TEXT_LENGTH } from '../alert-form/alert-form';
 
 const CONCURRENT_MODIFICATION = 'CONCURRENT_MODIFICATION';
-const ALERT_NOT_FOUND = 'ALERT_NOT_FOUND';
+export const ALERT_NOT_FOUND = 'ALERT_NOT_FOUND';
 
 /** View 6: changes the description of an alert in its row (PUT /api/v1/alerts/{alertId}). */
 @Component({

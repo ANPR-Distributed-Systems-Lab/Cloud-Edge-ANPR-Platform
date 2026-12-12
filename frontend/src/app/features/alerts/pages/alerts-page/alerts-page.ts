@@ -14,7 +14,7 @@ import {
 import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
 import { AlertForm } from '../../components/alert-form/alert-form';
-import { AlertTextForm } from '../../components/alert-text-form/alert-text-form';
+import { ALERT_NOT_FOUND, AlertTextForm } from '../../components/alert-text-form/alert-text-form';
 
 const PAGE_SIZE = 20;
 const SEARCH_DELAY_MS = 250;
@@ -54,6 +54,9 @@ export class AlertsPage {
   protected readonly adding = signal(false);
   /** Id of the alert whose description is being changed. */
   protected readonly editing = signal<string | null>(null);
+  /** Id of the alert the user is asked about before it is deleted. */
+  protected readonly confirming = signal<string | null>(null);
+  protected readonly deleting = signal(false);
 
   protected readonly search = new FormControl('', { nonNullable: true });
   /** The beginning of the plate the list is narrowed to; empty shows every alert. */
@@ -115,11 +118,46 @@ export class AlertsPage {
     this.notifications.success(`Alert for ${saved.plate} saved.`);
   }
 
+  protected delete(alert: AlertResponse): void {
+    if (this.deleting()) {
+      return;
+    }
+    this.notifications.clear();
+    this.deleting.set(true);
+
+    this.alertsService
+      .deleteAlert(alert.alertId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.showDeleted(alert),
+        error: (error: HttpErrorResponse) => {
+          if (error.error?.code === ALERT_NOT_FOUND) {
+            // Someone else was faster; the alert is gone either way.
+            this.showDeleted(alert);
+            return;
+          }
+          this.deleting.set(false);
+          if (!isHandledGlobally(error)) {
+            this.notifications.error('The alert could not be deleted.');
+          }
+        },
+      });
+  }
+
+  private showDeleted(alert: AlertResponse): void {
+    this.deleting.set(false);
+    // The last alert of the last page takes that page with it.
+    const pageIsEmpty = this.list()?.items.length === 1 && this.pageNumber() > 0;
+    this.load(pageIsEmpty ? this.pageNumber() - 1 : this.pageNumber());
+    this.notifications.success(`Alert for ${alert.plate} deleted.`);
+  }
+
   protected load(pageNumber: number): void {
     // A slow earlier answer must not replace the newer one.
     this.request?.unsubscribe();
     this.notifications.clear();
     this.editing.set(null);
+    this.confirming.set(null);
     this.pageNumber.set(pageNumber);
     this.loading.set(true);
     this.error.set(null);

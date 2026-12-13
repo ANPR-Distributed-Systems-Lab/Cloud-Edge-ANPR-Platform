@@ -30,7 +30,7 @@ function round(degrees: number): number {
 }
 
 /**
- * Map of View 2: the circle chosen in the form (dashed), the analyzed circle, the route of the device and the detections inside the
+ * Map of View 2: the circle of the form, the route of the device and the detections inside the
  * circle. The list next to it holds the same detections, so nothing is reachable only on the map.
  */
 @Component({
@@ -43,7 +43,7 @@ function round(degrees: number): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RadialMap {
-  /** The circle in the form, shown before it is analyzed. */
+  /** The circle in the form, shown also before it is analyzed. */
   readonly area = input<RadialArea | null>(null);
   readonly result = input<RadialAnalysisResponse | null>(null);
   /** A detection picked in the list: the map moves to its pin and opens it. */
@@ -55,7 +55,7 @@ export class RadialMap {
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('map');
 
-  private readonly choice = L.layerGroup();
+  private readonly circle = L.layerGroup();
   // Everything drawn for a result, removed together when the next one comes.
   private readonly drawing = L.layerGroup();
   private readonly pinsById = new Map<string, L.CircleMarker>();
@@ -65,8 +65,8 @@ export class RadialMap {
     // The map needs its element in the page, which exists only after the first render.
     afterNextRender(() => {
       this.map = createDetectionMap(this.container().nativeElement)
+        .addLayer(this.circle)
         .addLayer(this.drawing)
-        .addLayer(this.choice)
         .on('click', (event) => {
           // After a trip around the world Leaflet counts past 180 degrees; wrap() brings it back.
           const { lat, lng } = event.latlng.wrap();
@@ -78,17 +78,17 @@ export class RadialMap {
     // After the render: the list of a result takes some of the width, and only then is the
     // new size of the map known.
     afterRenderEffect(() => this.draw(this.result()));
-    effect(() => this.drawChoice(this.area()));
+    effect(() => this.drawCircle(this.area()));
     effect(() => this.show(this.selected()));
   }
 
-  private drawChoice(area: RadialArea | null): void {
-    this.choice.clearLayers();
+  private drawCircle(area: RadialArea | null): void {
+    this.circle.clearLayers();
     if (area !== null) {
-      this.choice.addLayer(
+      this.circle.addLayer(
         L.circle([area.lat, area.lon], {
           radius: area.radiusMeters,
-          className: 'choice',
+          className: 'area',
           interactive: false,
         }),
       );
@@ -102,10 +102,6 @@ export class RadialMap {
     if (result === null) {
       return;
     }
-    const center = L.latLng(result.center.lat, result.center.lon);
-    this.drawing.addLayer(
-      L.circle(center, { radius: result.radiusMeters, className: 'area', interactive: false }),
-    );
     // Usually one route; more when the device was replaced within the time range.
     for (const track of result.tracks) {
       const points = track.points.map((point): L.LatLngTuple => [
@@ -119,6 +115,7 @@ export class RadialMap {
       this.drawing.addLayer(pin);
       this.pinsById.set(detection.detectionId, pin);
     }
+    const center = L.latLng(result.center.lat, result.center.lon);
     // The circle, not the route: the route of a few days can be a whole city long.
     this.map?.fitBounds(center.toBounds(result.radiusMeters * 2));
   }

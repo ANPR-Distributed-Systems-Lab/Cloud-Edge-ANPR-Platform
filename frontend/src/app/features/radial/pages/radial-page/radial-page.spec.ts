@@ -115,9 +115,9 @@ describe('RadialPage', () => {
     return fixture.nativeElement.querySelector(`#${id}`).value;
   }
 
-  /** The outline of the circle chosen in the form, or null when there is none. */
-  function choice(): string | null {
-    return fixture.nativeElement.querySelector('.map path.choice')?.getAttribute('d') ?? null;
+  /** The outline of the circle on the map, or null when there is none. */
+  function circle(): string | null {
+    return fixture.nativeElement.querySelector('.map path.area')?.getAttribute('d') ?? null;
   }
 
   async function click(selector: string, clientX = 0, clientY = 0): Promise<void> {
@@ -222,7 +222,6 @@ describe('RadialPage', () => {
   });
 
   it('draws the circle, the route and a pin for each detection', async () => {
-    expect(drawn('area')).toBe(0);
     await analyze();
     await answer(
       resultOf([
@@ -241,9 +240,9 @@ describe('RadialPage', () => {
   it('takes the point clicked on the map, and asks only after Analyze', async () => {
     await click('.map', 40, 30);
 
-    // The map starts over Warsaw, far from the typed point in Gliwice.
-    expect(valueOf('lat')).toMatch(/^52\.2\d{0,4}$/);
-    expect(valueOf('lon')).toMatch(/^21\.0\d{0,4}$/);
+    // A little to the south east of the centre of Gliwice, where the map starts.
+    expect(valueOf('lat')).toMatch(/^50\.29\d{0,3}$/);
+    expect(valueOf('lon')).toMatch(/^18\.67\d{0,3}$/);
     http.expectNone((sent) => sent.url === PATH);
 
     await analyze();
@@ -253,16 +252,41 @@ describe('RadialPage', () => {
   it('draws the chosen circle with the radius of the form, and none when it is wrong', async () => {
     // The map has no size in the test DOM: only a circle at its centre is drawn.
     await click('.map');
-    const before = choice();
+    const before = circle();
     expect(before).not.toBeNull();
 
     fill('radius', '2000');
     await render();
-    expect(choice()).not.toBe(before);
+    expect(circle()).not.toBe(before);
 
     fill('radius', '10');
     await render();
-    expect(choice()).toBeNull();
+    expect(circle()).toBeNull();
+  });
+
+  it.each([
+    ['the radius', () => fill('radius', '100')],
+    ['the time range', () => fill('from', '2026-12-06T11:00')],
+    ['the point', () => click('.map')],
+  ])('removes the result when %s changes, so there is only one circle', async (_, change) => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await change();
+    await render();
+
+    expect(drawn('area')).toBe(1);
+    expect(drawn('route') + drawn('pin')).toBe(0);
+    expect(text()).not.toContain('AAA111');
+  });
+
+  it('drops the analysis in flight when the form changes', async () => {
+    await analyze();
+    const sent = request();
+    fill('radius', '100');
+    await render();
+
+    expect(sent.cancelled).toBe(true);
+    expect(text()).not.toContain('Loading');
   });
 
   it('keeps the point when a pin is clicked', async () => {
@@ -279,7 +303,7 @@ describe('RadialPage', () => {
     await analyze();
     await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
     await analyze();
-    expect(drawn('area') + drawn('route') + drawn('pin')).toBe(0);
+    expect(drawn('route') + drawn('pin')).toBe(0);
 
     await answer(resultOf([detection('BBB222', '2026-12-06T12:00:00Z')]));
     expect(drawn('area')).toBe(1);

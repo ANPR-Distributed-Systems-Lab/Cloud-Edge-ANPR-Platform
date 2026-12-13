@@ -56,8 +56,8 @@ export class RadialForm {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly analyze = output<RadialQuery>();
-  /** The circle in the form, or null while the point or the radius is not valid. */
-  readonly areaChanged = output<RadialArea | null>();
+  /** A field was changed: gives the circle, or null while the point or the radius is wrong. */
+  readonly changed = output<RadialArea | null>();
 
   protected readonly form = this.fb.group(
     {
@@ -87,7 +87,7 @@ export class RadialForm {
   constructor() {
     this.form.valueChanges
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.areaChanged.emit(this.area()));
+      .subscribe(() => this.changed.emit(this.area()));
   }
 
   /** Takes the point clicked on the map. */

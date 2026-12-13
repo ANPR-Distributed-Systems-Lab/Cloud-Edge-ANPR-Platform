@@ -6,7 +6,7 @@
   </div>
 
   <div class="panel-body">
-    <app-radial-form #form (analyze)="analyze($event)" (areaChanged)="area.set($event)" />
+    <app-radial-form #form (analyze)="analyze($event)" (changed)="formChanged($event)" />
 
     @if (loading()) {
       <p class="loading" role="status">Loading…</p>

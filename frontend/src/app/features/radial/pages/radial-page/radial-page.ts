@@ -50,12 +50,23 @@ export class RadialPage {
   /** The API returns the oldest first; the list shows the newest on top. */
   protected readonly newestFirst = computed(() => [...(this.result()?.detections ?? [])].reverse());
 
-  protected analyze(query: RadialQuery): void {
-    // A slow earlier answer must not replace the newer one.
+  /** The result always belongs to what the form says, so any change of the form removes it. */
+  protected formChanged(area: RadialArea | null): void {
+    this.area.set(area);
+    this.reset();
+  }
+
+  private reset(): void {
+    // A slow earlier answer must not show up later.
     this.request?.unsubscribe();
-    this.notifications.clear();
+    this.loading.set(false);
     this.result.set(null);
     this.error.set(null);
+  }
+
+  protected analyze(query: RadialQuery): void {
+    this.reset();
+    this.notifications.clear();
     this.loading.set(true);
 
     const seconds = (Date.parse(query.to) - Date.parse(query.from)) / 1000;

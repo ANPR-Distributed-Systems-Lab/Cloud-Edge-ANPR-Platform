@@ -115,7 +115,7 @@ Content translated from the architecture diagram `Inżynierka (2).drawio` (as of
 ## Deviations
 
 Proposed deviations of the implementation from the diagram. Status: `proposed` (waiting for team approval) / `agreed`.
-In the OpenAPI contracts they are referenced as `D1`–`D27` (without the `#` sign, which starts a comment in YAML).
+In the OpenAPI contracts they are referenced as `D1`–`D28` (without the `#` sign, which starts a comment in YAML).
 
 | No. | Diagram | Implementation | Justification | Status |
 |---|---|---|---|---|
@@ -146,6 +146,7 @@ In the OpenAPI contracts they are referenced as `D1`–`D27` (without the `#` si
 | D25 | Table `accounts` in operations: `id_konta` (PK), `id_urządzenia` (UNIQUE), first name, last name, e-mail, creation date | `accounts (account_id)` and a separate `devices (device_id, account_id, version)`, both filled from `device.paired` / `device.unpaired` (docs/identity-and-access.md, section 6); unpairing keeps the device row with no owner | Profile data stays in Cognito; operations never calls device-management, so it keeps its own copy of the owner of a device; events arrive out of order, and the kept `version` makes a late, older pairing ignored | proposed |
 | D26 | View 3: detections searched by B-Tree (`account_id`) and B-Tree (`datetime`) | The Live Feed follows the order in which detections were stored, not `datetime`: column `ingested_at` (time of the storing transaction), opaque cursor `(ingested_at, detection_id)`, index `(account_id, ingested_at, detection_id)`; only detections stored at least 2 s before the request are returned (Known limitations, 1) | Detections buffered offline on the device (store-and-forward) arrive late with an old `datetime`; a cursor over `datetime` would skip them | proposed |
 | D27 | View 3 without limits | At most 50 detections per response, `hasMore` tells to call again at once with `nextCursor`; route window `windowMinutes` 1-60 (default 20); the route keeps at most one point per 10 s (the last fix of each), so at most 360 points | The dashboard polls every few seconds: each response must stay small however many detections or GPS fixes arrived (the device sends up to one fix per second) | proposed |
+| D28 | Detections and device positions: only the fields listed in "Response payload" | Every field of the edge events is stored and returned, also those no view uses yet: `corners` (four plate corners on the photo, normalized 0-1, clockwise from the top left), `accuracyM` and `fixAgeMs` (GPS quality of the detection), and in route points `locationId`, `accuracyM`, `speedMps`, `headingDeg`; `frameId` is not stored, because `imageKey` already names the frame. Detections stored before return an empty `corners` and no GPS quality fields | The frontend can draw the plate box on the photo and judge the quality of a position without another contract change; fields are only added (backward compatible) | proposed |
 
 ---
 

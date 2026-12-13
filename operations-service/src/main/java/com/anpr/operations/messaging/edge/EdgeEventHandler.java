@@ -2,6 +2,7 @@ package com.anpr.operations.messaging.edge;
 
 import com.anpr.operations.internal.detections.DetectionService.NewDetection;
 import com.anpr.operations.internal.detections.DetectionService;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.locations.DeviceLocationService.NewDeviceLocation;
 import com.anpr.operations.internal.locations.DeviceLocationService;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +47,9 @@ public class EdgeEventHandler {
         List<NewDetection> detections = batch.detections().stream()
                 .map(d -> new NewDetection(d.detectionId(), d.plate(), d.detectedAt(),
                         d.location().lat(), d.location().lon(),
-                        d.ocrConfidence(), d.detectorConfidence(), d.imageKey()))
+                        d.ocrConfidence(), d.detectorConfidence(), d.imageKey(),
+                        d.corners().stream().map(c -> new ImagePoint(c[0], c[1])).toList(),
+                        d.location().accuracyM(), d.location().fixAgeMs()))
                 .toList();
         int stored = detectionService.store(deviceId, detections);
         logStored(DETECTION, batch.batchId(), deviceId, stored, detections.size());
@@ -55,7 +58,8 @@ public class EdgeEventHandler {
     private void storeLocations(UUID deviceId, String body) {
         LocationBatchMessage batch = jsonMapper.readValue(body, LocationBatchMessage.class);
         List<NewDeviceLocation> locations = batch.locations().stream()
-                .map(l -> new NewDeviceLocation(l.locationId(), l.recordedAt(), l.lat(), l.lon()))
+                .map(l -> new NewDeviceLocation(l.locationId(), l.recordedAt(), l.lat(), l.lon(), l.accuracyM(),
+                        l.speedMps(), l.headingDeg()))
                 .toList();
         int stored = deviceLocationService.store(deviceId, locations);
         logStored(DEVICE_LOCATION, batch.batchId(), deviceId, stored, locations.size());

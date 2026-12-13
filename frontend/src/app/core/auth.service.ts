@@ -2,13 +2,25 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Amplify } from 'aws-amplify';
 import {
+  confirmSignIn as amplifyConfirmSignIn,
   fetchAuthSession,
   signIn as amplifySignIn,
+  SignInOutput,
   signOut as amplifySignOut,
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import { AppConfigService } from './app-config.service';
 import { sessionStorage as amplifySessionStorage } from 'aws-amplify/utils';
+
+/** The name of the error Amplify throws when the tab still holds the tokens of a session. */
+const ALREADY_SIGNED_IN_ERROR = 'UserAlreadyAuthenticatedException';
+
+const NEW_PASSWORD_STEP = 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED';
+
+export enum SignInResult {
+  Done,
+  NewPasswordRequired,
+}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -35,8 +47,20 @@ export class AuthService {
     this.signedInState.set(await this.hasSession());
   }
 
-  async signIn(username: string, password: string): Promise<void> {
-    const { isSignedIn, nextStep } = await amplifySignIn({ username, password });
+  async signIn(username: string, password: string): Promise<SignInResult> {
+    const { isSignedIn, nextStep } = await this.startSignIn(username, password);
+    if (nextStep.signInStep === NEW_PASSWORD_STEP) {
+      return SignInResult.NewPasswordRequired;
+    }
+    if (!isSignedIn) {
+      throw new Error(`Sign-in needs a further step: ${nextStep.signInStep}.`);
+    }
+    this.signedInState.set(true);
+    return SignInResult.Done;
+  }
+
+  async confirmNewPassword(newPassword: string): Promise<void> {
+    const { isSignedIn, nextStep } = await amplifyConfirmSignIn({ challengeResponse: newPassword });
     if (!isSignedIn) {
       throw new Error(`Sign-in needs a further step: ${nextStep.signInStep}.`);
     }
@@ -63,6 +87,22 @@ export class AuthService {
       return null;
     }
     return tokens.accessToken.toString();
+  }
+
+  /**
+   * After a reload without a connection the user is on /login, but the tab still holds the tokens
+   * (see hasSession), and Amplify refuses a new sign-in. The old session is ended first then.
+   */
+  private async startSignIn(username: string, password: string): Promise<SignInOutput> {
+    try {
+      return await amplifySignIn({ username, password });
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== ALREADY_SIGNED_IN_ERROR) {
+        throw error;
+      }
+      await amplifySignOut();
+      return amplifySignIn({ username, password });
+    }
   }
 
   /**

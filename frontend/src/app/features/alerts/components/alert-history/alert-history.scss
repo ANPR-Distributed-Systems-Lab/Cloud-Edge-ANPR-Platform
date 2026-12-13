@@ -1,0 +1,47 @@
+/* Set in from the alert it belongs to, with a line on the left. */
+:host {
+  display: block;
+  margin: 0.25rem 0 0.75rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--app-color-border-strong);
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.25rem 2rem 0.25rem 0;
+  text-align: left;
+}
+
+th {
+  color: var(--app-color-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+/* Large enough to hit (44 px), underlined so it reads as a link. */
+a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--app-color-accent);
+}
+
+.message {
+  margin: 0;
+  padding: 0.5rem 0;
+  color: var(--app-color-muted);
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  color: var(--app-color-muted);
+}

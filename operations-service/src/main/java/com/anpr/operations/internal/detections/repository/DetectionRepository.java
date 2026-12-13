@@ -20,10 +20,12 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
     @Modifying
     @Query(value = """
             INSERT INTO detections (detection_id, account_id, device_id, plate, detected_at, position,
-                                    ocr_confidence, detector_confidence, image_key)
+                                    ocr_confidence, detector_confidence, image_key, corners, accuracy_m,
+                                    fix_age_ms)
             VALUES (:#{#detection.detectionId}, :#{#detection.accountId}, :#{#detection.deviceId},
                     :#{#detection.plate}, :#{#detection.detectedAt}, :#{#detection.position},
-                    :#{#detection.ocrConfidence}, :#{#detection.detectorConfidence}, :#{#detection.imageKey})
+                    :#{#detection.ocrConfidence}, :#{#detection.detectorConfidence}, :#{#detection.imageKey},
+                    :#{#detection.corners}, :#{#detection.accuracyM}, :#{#detection.fixAgeMs})
             ON CONFLICT (detection_id) DO NOTHING
             """, nativeQuery = true)
     int insertIfAbsent(Detection detection);

@@ -8,6 +8,7 @@ import com.anpr.operations.api.generated.model.PlateSuggestion;
 import com.anpr.operations.api.generated.model.PlateSuggestionList;
 import com.anpr.operations.internal.detections.model.Detection;
 import com.anpr.operations.internal.detections.model.DetectionWithAlert;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.detections.repository.PlateSuggestionRow;
 import com.anpr.operations.shared.storage.ImageUrlSigner;
 import org.locationtech.jts.geom.Point;
@@ -22,7 +23,11 @@ import java.util.List;
 public interface DetectionApiMapper {
     @Mapping(target = "imageUrl", source = "imageKey", qualifiedByName = "imageUrl")
     @Mapping(target = "alertId", ignore = true)
+    @Mapping(target = "corners", expression = "java(toImagePoints(detection.cornerPoints()))")
     DetectionResponse toResponse(Detection detection);
+
+    // The generated model has the same name as the domain record, so it is written out in full.
+    List<com.anpr.operations.api.generated.model.ImagePoint> toImagePoints(List<ImagePoint> points);
 
     default DetectionResponse toResponseWithAlert(DetectionWithAlert found) {
         return toResponse(found.detection()).alertId(found.alertId());

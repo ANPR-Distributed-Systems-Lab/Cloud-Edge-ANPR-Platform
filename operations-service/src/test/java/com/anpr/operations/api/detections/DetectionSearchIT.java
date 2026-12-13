@@ -2,6 +2,7 @@ package com.anpr.operations.api.detections;
 
 import com.anpr.operations.TestcontainersConfiguration;
 import com.anpr.operations.internal.detections.DetectionService;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.detections.DetectionService.NewDetection;
 import com.anpr.operations.internal.devices.DevicePairingService;
 import com.anpr.operations.shared.storage.ImageUrlSigner;
@@ -133,7 +134,9 @@ class DetectionSearchIT {
         detectionService.store(device, List.of(new NewDetection(
                 UUID.fromString("5e1c0000-0000-4000-8000-000000000003"), "WA12345",
                 OffsetDateTime.parse("2026-10-30T09:14:22.381Z"), 52.229676, 21.012229, 0.94, 0.88,
-                "images/5e1c0000-0000-4000-8000-000000000002/2026/10/30/frame.jpg")));
+                "images/5e1c0000-0000-4000-8000-000000000002/2026/10/30/frame.jpg",
+                List.of(new ImagePoint(0.412, 0.531), new ImagePoint(0.447, 0.529),
+                        new ImagePoint(0.448, 0.548), new ImagePoint(0.413, 0.551)), 4.5, 300L)));
 
         mockMvc.perform(get("/api/v1/detections/search").header(ACCOUNT_HEADER, account.toString()))
                 .andExpect(status().isOk())
@@ -165,7 +168,8 @@ class DetectionSearchIT {
     }
 
     private static NewDetection detection(String plate, OffsetDateTime detectedAt) {
-        return new NewDetection(UUID.randomUUID(), plate, detectedAt, 52.2, 21.0, 0.9, 0.8, "images/x.jpg");
+        return new NewDetection(UUID.randomUUID(), plate, detectedAt, 52.2, 21.0, 0.9, 0.8, "images/x.jpg",
+                List.of(), null, null);
     }
 
     private String createAlert(UUID account, String plate) throws Exception {

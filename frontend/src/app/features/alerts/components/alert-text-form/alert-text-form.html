@@ -1,0 +1,30 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <textarea
+    rows="3"
+    formControlName="alertText"
+    [attr.aria-label]="'Description of ' + alert().plate"
+    [attr.aria-invalid]="form.invalid"
+    aria-describedby="edit-text-error"
+  ></textarea>
+  <p class="error" id="edit-text-error">
+    @if (form.invalid) {
+      Use at most 500 characters.
+    }
+  </p>
+
+  @if (error(); as error) {
+    <p class="error" role="alert">{{ error }}</p>
+  }
+
+  @if (outdated(); as outdated) {
+    <p class="error" role="alert">{{ outdated }}</p>
+    <div class="actions">
+      <button type="button" (click)="refresh.emit()">Refresh the list</button>
+    </div>
+  } @else {
+    <div class="actions">
+      <button type="submit" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      <button type="button" (click)="cancelled.emit()">Cancel</button>
+    </div>
+  }
+</form>

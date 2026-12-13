@@ -1,0 +1,186 @@
+/* The page fills the free height of <main>, and the panel fills the page. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.add {
+  margin-bottom: 1.5rem;
+}
+
+.search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-width: 14rem;
+  margin-bottom: 1rem;
+
+  label {
+    color: var(--app-color-muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  input {
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    box-sizing: border-box;
+    border: 1px solid var(--app-color-border);
+    border-radius: 0;
+    background: var(--app-color-input);
+    color: var(--app-color-brand);
+    font-family: var(--app-font-display);
+    font-size: 1.15rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+    &::placeholder {
+      color: var(--app-color-muted);
+      letter-spacing: 0.04em;
+      text-transform: none;
+    }
+
+    &:focus {
+      outline: none;
+      border-color: var(--app-color-accent);
+      box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+    }
+  }
+}
+
+/* On narrow screens the table scrolls sideways inside its box. */
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--app-color-border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--app-color-border);
+  text-align: left;
+}
+
+thead th {
+  background: var(--app-color-panel-header);
+  color: var(--app-color-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+
+  /* Sorts the list; it still reads as the column name. */
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+
+  &[aria-sort='ascending'],
+  &[aria-sort='descending'] {
+    color: var(--app-color-brand);
+  }
+
+  &[aria-sort='ascending'] button::after {
+    content: '▲' / '';
+  }
+
+  &[aria-sort='descending'] button::after {
+    content: '▼' / '';
+  }
+}
+
+/* The plate is a button that opens the history; it still reads as the plate. */
+.plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  color: var(--app-color-brand);
+  font-size: 1.2rem;
+  letter-spacing: 0.12em;
+
+  &::before {
+    content: '▸' / '';
+    color: var(--app-color-muted);
+  }
+
+  &[aria-expanded='true']::before {
+    content: '▾' / '';
+  }
+}
+
+td {
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+tbody tr:hover {
+  background: var(--app-color-sidebar-hover);
+}
+
+/* Up to 500 characters: it wraps instead of widening the table. */
+.description {
+  min-width: 11rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  button {
+    padding-inline: 0.75rem;
+  }
+}
+
+/* Above its buttons, so the column stays as narrow as in the other rows. */
+.question {
+  margin: 0.25rem 0 0.4rem;
+}
+
+/* The one button that cannot be undone. */
+.danger {
+  border-color: var(--app-color-alert);
+  color: var(--app-color-alert);
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  margin-top: 1.25rem;
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}

@@ -1,0 +1,62 @@
+@if (error() !== null) {
+  <p class="failure">
+    {{ error() }}
+    <button type="button" (click)="load(pageNumber())">Try again</button>
+  </p>
+} @else if (history(); as history) {
+  @if (history.items.length === 0) {
+    <p class="message">This plate has not been detected yet.</p>
+  } @else {
+    <table [attr.aria-label]="'Detections of ' + plate()">
+      <thead>
+        <tr>
+          <th scope="col">Detected</th>
+          <th scope="col">Position</th>
+          <th scope="col">Photo</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (detection of history.items; track detection.detectionId) {
+          <tr>
+            <td>{{ detection.detectedAt | date: 'medium' }}</td>
+            <td>
+              {{ detection.position.lat | number: '1.5-5' }},
+              {{ detection.position.lon | number: '1.5-5' }}
+            </td>
+            <td>
+              @if (detection.imageUrl) {
+                <a
+                  [href]="detection.imageUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  [attr.aria-label]="
+                    'Open the photo from ' + (detection.detectedAt | date: 'medium')
+                  "
+                  >Open</a
+                >
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    @if (history.page.totalPages > 1) {
+      <nav class="pages" aria-label="Pages of the history">
+        <button type="button" [disabled]="pageNumber() === 0" (click)="load(pageNumber() - 1)">
+          Previous
+        </button>
+        <span>Page {{ history.page.page + 1 }} of {{ history.page.totalPages }}</span>
+        <button
+          type="button"
+          [disabled]="pageNumber() + 1 >= history.page.totalPages"
+          (click)="load(pageNumber() + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  }
+} @else {
+  <p class="message" role="status">Loading…</p>
+}

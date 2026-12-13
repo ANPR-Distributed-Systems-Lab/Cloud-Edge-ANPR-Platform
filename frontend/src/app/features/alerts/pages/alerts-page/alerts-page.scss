@@ -106,12 +106,25 @@ thead th {
   }
 }
 
-tbody th {
+/* The plate is a button that opens the history; it still reads as the plate. */
+.plate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
   color: var(--app-color-brand);
-  font-family: var(--app-font-display);
   font-size: 1.2rem;
-  font-weight: 500;
   letter-spacing: 0.12em;
+
+  &::before {
+    content: '▸' / '';
+    color: var(--app-color-muted);
+  }
+
+  &[aria-expanded='true']::before {
+    content: '▾' / '';
+  }
 }
 
 td {

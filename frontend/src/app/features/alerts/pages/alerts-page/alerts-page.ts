@@ -14,6 +14,7 @@ import {
 import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
 import { AlertForm } from '../../components/alert-form/alert-form';
+import { AlertHistory } from '../../components/alert-history/alert-history';
 import { ALERT_NOT_FOUND, AlertTextForm } from '../../components/alert-text-form/alert-text-form';
 
 const PAGE_SIZE = 20;
@@ -31,7 +32,7 @@ function toPlatePrefix(text: string): string {
 /** View 6: the alert list of the account, one page at a time (GET /api/v1/alerts). */
 @Component({
   selector: 'app-alerts-page',
-  imports: [AlertForm, AlertTextForm, DatePipe, ReactiveFormsModule],
+  imports: [AlertForm, AlertHistory, AlertTextForm, DatePipe, ReactiveFormsModule],
   templateUrl: './alerts-page.html',
   styleUrl: './alerts-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -57,6 +58,8 @@ export class AlertsPage {
   /** Id of the alert the user is asked about before it is deleted. */
   protected readonly confirming = signal<string | null>(null);
   protected readonly deleting = signal(false);
+  /** Id of the alert whose history is open. */
+  protected readonly opened = signal<string | null>(null);
 
   protected readonly search = new FormControl('', { nonNullable: true });
   /** The beginning of the plate the list is narrowed to; empty shows every alert. */
@@ -91,6 +94,10 @@ export class AlertsPage {
       return 'none';
     }
     return this.direction() === SortDirection.Asc ? 'ascending' : 'descending';
+  }
+
+  protected toggleHistory(alertId: string): void {
+    this.opened.set(this.opened() === alertId ? null : alertId);
   }
 
   /** Newest first puts the new alert at the top of the list. */
@@ -158,6 +165,7 @@ export class AlertsPage {
     this.notifications.clear();
     this.editing.set(null);
     this.confirming.set(null);
+    this.opened.set(null);
     this.pageNumber.set(pageNumber);
     this.loading.set(true);
     this.error.set(null);

@@ -5,7 +5,13 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AlertPage, AlertResponse, provideApi } from '../../../../api/generated/operations';
+import {
+  AlertPage,
+  AlertResponse,
+  DetectionPage,
+  DetectionResponse,
+  provideApi,
+} from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
 import { NotificationService } from '../../../../core/notification.service';
 import { AlertsPage } from './alerts-page';
@@ -534,6 +540,151 @@ describe('AlertsPage', () => {
 
       expect(text()).not.toContain('Delete SG810AJ?');
       http.expectNone({ method: 'DELETE' });
+    });
+  });
+
+  describe('history of an alert', () => {
+    const HISTORY_URL = '/api/v1/detections/search';
+
+    function detection(id: string): DetectionResponse {
+      return {
+        detectionId: id,
+        deviceId: 'device-1',
+        plate: 'SG810AJ',
+        detectedAt: '2026-12-06T14:21:00Z',
+        position: { lat: 50.28885, lon: 18.65544 },
+        ocrConfidence: 0.9,
+        detectorConfidence: 0.9,
+        imageUrl: `https://images.example/${id}.jpg`,
+      };
+    }
+
+    function historyOf(items: DetectionResponse[], page = 0, totalPages = 1): DetectionPage {
+      return { items, page: { page, size: 10, totalElements: items.length, totalPages } };
+    }
+
+    function historyRequest(): TestRequest {
+      return http.expectOne((request) => request.url === HISTORY_URL);
+    }
+
+    async function open(plate: string): Promise<void> {
+      button(plate).click();
+      await render();
+    }
+
+    async function answerHistory(history: DetectionPage): Promise<void> {
+      historyRequest().flush(history);
+      await render();
+    }
+
+    function history(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('app-alert-history');
+    }
+
+    function clickInHistory(name: string): void {
+      const buttons = [...history()!.querySelectorAll('button')];
+      buttons.find((candidate) => candidate.textContent?.trim() === name)!.click();
+    }
+
+    beforeEach(async () => {
+      await answer(pageOf([alert('SG810AJ'), alert('WA1234')]));
+      http.expectNone((request) => request.url === HISTORY_URL);
+    });
+
+    it('asks for the exact plate, newest first, once it is opened', async () => {
+      await open('SG810AJ');
+
+      const params = historyRequest().request.params;
+      expect(params.get('plate')).toBe('SG810AJ');
+      expect(params.get('page')).toBe('0');
+      expect(params.get('sort')).toBe('DETECTED_AT');
+      expect(params.get('direction')).toBe('DESC');
+      expect(button('SG810AJ').getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('shows when and where the plate was seen, with its photo', async () => {
+      await open('SG810AJ');
+      await answerHistory(historyOf([detection('d1')]));
+
+      expect(history()!.textContent).toContain('Dec 6, 2026');
+      expect(history()!.textContent).toContain('50.28885');
+      expect(history()!.textContent).toContain('18.65544');
+      expect(history()!.querySelector('a')!.getAttribute('href')).toBe(
+        'https://images.example/d1.jpg',
+      );
+    });
+
+    it('closes on the second click', async () => {
+      await open('SG810AJ');
+      await answerHistory(historyOf([detection('d1')]));
+
+      await open('SG810AJ');
+
+      expect(history()).toBeNull();
+      expect(button('SG810AJ').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('moves to another plate and drops the answer about the first one', async () => {
+      await open('SG810AJ');
+      const first = historyRequest();
+
+      await open('WA1234');
+
+      expect(first.cancelled).toBe(true);
+      expect(historyRequest().request.params.get('plate')).toBe('WA1234');
+      expect(fixture.nativeElement.querySelectorAll('app-alert-history').length).toBe(1);
+    });
+
+    it('turns the pages of the history and leaves the alert list alone', async () => {
+      await open('SG810AJ');
+      await answerHistory(historyOf([detection('d1')], 0, 2));
+
+      clickInHistory('Next');
+      const request = historyRequest();
+      expect(request.request.params.get('page')).toBe('1');
+      request.flush(historyOf([detection('d2')], 1, 2));
+      await render();
+
+      expect(history()!.textContent).toContain('Page 2 of 2');
+      http.expectNone((other) => other.url === URL);
+    });
+
+    it('says that the plate has not been detected yet', async () => {
+      await open('SG810AJ');
+      await answerHistory(historyOf([], 0, 0));
+
+      expect(history()!.textContent).toContain('This plate has not been detected yet.');
+    });
+
+    it('keeps the list when the history cannot be loaded, and tries again', async () => {
+      await open('SG810AJ');
+      historyRequest().flush({ code: 'INVALID_REQUEST' }, { status: 400, statusText: 'x' });
+      await render();
+      expect(history()!.textContent).toContain('The history could not be loaded.');
+      expect(text()).toContain('WA1234');
+
+      clickInHistory('Try again');
+      await answerHistory(historyOf([detection('d1')]));
+      expect(history()!.textContent).toContain('Dec 6, 2026');
+    });
+
+    it('leaves the message about a lost connection to the error interceptor', async () => {
+      await open('SG810AJ');
+      historyRequest().error(new ProgressEvent('error'));
+      await render();
+
+      expect(TestBed.inject(NotificationService).notice()?.kind).toBe('error');
+      expect(history()!.textContent).not.toContain('The history could not be loaded.');
+    });
+
+    it('closes when the list is sorted', async () => {
+      await open('SG810AJ');
+      await answerHistory(historyOf([detection('d1')]));
+
+      button('Created').click();
+      await answer(pageOf([alert('SG810AJ')]));
+
+      expect(history()).toBeNull();
     });
   });
 

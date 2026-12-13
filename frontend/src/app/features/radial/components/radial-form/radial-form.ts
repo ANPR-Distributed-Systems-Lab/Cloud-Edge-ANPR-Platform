@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -6,6 +7,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { GeoPoint } from '../../../../api/generated/operations';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The limits of the API.
@@ -15,11 +17,14 @@ const MAX_RADIUS = 5000;
 
 const DEFAULT_RADIUS = 500;
 
-/** What to look for: a circle and a time range, with the times in ISO format. */
-export interface RadialQuery {
+export interface RadialArea {
   lat: number;
   lon: number;
   radiusMeters: number;
+}
+
+/** What to look for: a circle and a time range, with the times in ISO format. */
+export interface RadialQuery extends RadialArea {
   from: string;
   to: string;
 }
@@ -51,6 +56,8 @@ export class RadialForm {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly analyze = output<RadialQuery>();
+  /** The circle in the form, or null while the point or the radius is not valid. */
+  readonly areaChanged = output<RadialArea | null>();
 
   protected readonly form = this.fb.group(
     {
@@ -77,17 +84,35 @@ export class RadialForm {
     { validators: timeRange },
   );
 
+  constructor() {
+    this.form.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.areaChanged.emit(this.area()));
+  }
+
+  /** Takes the point clicked on the map. */
+  setPoint(point: GeoPoint): void {
+    this.form.patchValue({ lat: point.lat, lon: point.lon });
+  }
+
+  private area(): RadialArea | null {
+    const { lat, lon, radiusMeters } = this.form.controls;
+    if (lat.invalid || lon.invalid || radiusMeters.invalid) {
+      return null;
+    }
+    // Valid, so the numbers are there.
+    return { lat: lat.value!, lon: lon.value!, radiusMeters: radiusMeters.value! };
+  }
+
   protected submit(): void {
     this.form.markAllAsTouched();
     if (this.form.invalid) {
       return;
     }
-    const { lat, lon, radiusMeters, from, to } = this.form.getRawValue();
+    const { from, to } = this.form.getRawValue();
     this.analyze.emit({
-      // The form is valid, so the numbers are there.
-      lat: lat!,
-      lon: lon!,
-      radiusMeters: radiusMeters!,
+      // The form is valid, so the circle is there.
+      ...this.area()!,
       from: new Date(from).toISOString(),
       to: new Date(to).toISOString(),
     });

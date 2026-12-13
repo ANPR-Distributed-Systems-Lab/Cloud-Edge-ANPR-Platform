@@ -99,6 +99,11 @@
     font-family: var(--app-font-body);
   }
 
+  /* A map where a click chooses a point. */
+  .map.picks-point {
+    cursor: crosshair;
+  }
+
   /*
    * OpenStreetMap tiles are light: inverted, greyed and tinted towards the sea green of the page,
    * and kept dark, so the map reads as a console screen and the markers stand out on it.
@@ -167,6 +172,14 @@
     stroke-width: 1.5;
     fill: var(--app-color-accent);
     fill-opacity: 0.07;
+  }
+
+  /* The circle chosen in the form of View 2, before it is analyzed. */
+  .choice {
+    stroke: var(--app-color-brand);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 5;
+    fill: none;
   }
 
   /* The device: a filled dot with a pulsing ring. */

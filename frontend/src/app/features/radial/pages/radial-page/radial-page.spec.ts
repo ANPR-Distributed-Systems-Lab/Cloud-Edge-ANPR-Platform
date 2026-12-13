@@ -111,6 +111,22 @@ describe('RadialPage', () => {
     return fixture.nativeElement.querySelectorAll(`.map path.${className}`).length;
   }
 
+  function valueOf(id: string): string {
+    return fixture.nativeElement.querySelector(`#${id}`).value;
+  }
+
+  /** The outline of the circle chosen in the form, or null when there is none. */
+  function choice(): string | null {
+    return fixture.nativeElement.querySelector('.map path.choice')?.getAttribute('d') ?? null;
+  }
+
+  async function click(selector: string, clientX = 0, clientY = 0): Promise<void> {
+    fixture.nativeElement
+      .querySelector(selector)
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }));
+    await render();
+  }
+
   async function answer(result: RadialAnalysisResponse): Promise<void> {
     request().flush(result);
     await render();
@@ -220,6 +236,43 @@ describe('RadialPage', () => {
     expect(drawn('pin')).toBe(2);
     expect(drawn('wanted')).toBe(1);
     expect(text()).not.toContain('recorded no route');
+  });
+
+  it('takes the point clicked on the map, and asks only after Analyze', async () => {
+    await click('.map', 40, 30);
+
+    // The map starts over Warsaw, far from the typed point in Gliwice.
+    expect(valueOf('lat')).toMatch(/^52\.2\d{0,4}$/);
+    expect(valueOf('lon')).toMatch(/^21\.0\d{0,4}$/);
+    http.expectNone((sent) => sent.url === PATH);
+
+    await analyze();
+    expect(request().request.params.get('lat')).toBe(valueOf('lat'));
+  });
+
+  it('draws the chosen circle with the radius of the form, and none when it is wrong', async () => {
+    // The map has no size in the test DOM: only a circle at its centre is drawn.
+    await click('.map');
+    const before = choice();
+    expect(before).not.toBeNull();
+
+    fill('radius', '2000');
+    await render();
+    expect(choice()).not.toBe(before);
+
+    fill('radius', '10');
+    await render();
+    expect(choice()).toBeNull();
+  });
+
+  it('keeps the point when a pin is clicked', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await click('.map path.pin');
+
+    expect(fixture.nativeElement.querySelector('.leaflet-popup-content')).not.toBeNull();
+    expect(valueOf('lat')).toBe('50.2885');
+    expect(valueOf('lon')).toBe('18.6754');
   });
 
   it('removes the old drawing when a new analysis starts', async () => {

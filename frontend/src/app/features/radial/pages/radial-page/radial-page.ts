@@ -18,7 +18,7 @@ import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
 import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
 import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
-import { RadialForm, RadialQuery } from '../../components/radial-form/radial-form';
+import { RadialArea, RadialForm, RadialQuery } from '../../components/radial-form/radial-form';
 import { RadialMap } from '../../components/radial-map/radial-map';
 
 /** The API returns at most this many points of the route. */
@@ -38,6 +38,8 @@ export class RadialPage {
   private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
 
+  /** The circle in the form, drawn on the map before it is analyzed. */
+  protected readonly area = signal<RadialArea | null>(null);
   protected readonly result = signal<RadialAnalysisResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);

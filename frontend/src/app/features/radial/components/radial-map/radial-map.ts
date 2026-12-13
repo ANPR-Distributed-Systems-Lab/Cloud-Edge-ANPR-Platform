@@ -13,14 +13,24 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import * as L from 'leaflet';
-import { DetectionResponse, RadialAnalysisResponse } from '../../../../api/generated/operations';
+import {
+  DetectionResponse,
+  GeoPoint,
+  RadialAnalysisResponse,
+} from '../../../../api/generated/operations';
 import { createDetectionMap, detectionPin } from '../../../../shared/detections/detection-map';
+import { RadialArea } from '../radial-form/radial-form';
 
 /** Closest zoom when a detection is picked in the list. */
 const PIN_ZOOM = 16;
 
+/** Five decimals of a degree: about a metre. */
+function round(degrees: number): number {
+  return Number(degrees.toFixed(5));
+}
+
 /**
- * Map of View 2: the analyzed circle, the route of the device and the detections inside the
+ * Map of View 2: the circle chosen in the form (dashed), the analyzed circle, the route of the device and the detections inside the
  * circle. The list next to it holds the same detections, so nothing is reachable only on the map.
  */
 @Component({
@@ -33,14 +43,19 @@ const PIN_ZOOM = 16;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RadialMap {
+  /** The circle in the form, shown before it is analyzed. */
+  readonly area = input<RadialArea | null>(null);
   readonly result = input<RadialAnalysisResponse | null>(null);
   /** A detection picked in the list: the map moves to its pin and opens it. */
   readonly selected = input<DetectionResponse | null>(null);
   /** The detection whose details were asked for in its popup. */
   readonly details = output<DetectionResponse>();
+  /** The point clicked on the map. */
+  readonly picked = output<GeoPoint>();
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('map');
 
+  private readonly choice = L.layerGroup();
   // Everything drawn for a result, removed together when the next one comes.
   private readonly drawing = L.layerGroup();
   private readonly pinsById = new Map<string, L.CircleMarker>();
@@ -49,14 +64,35 @@ export class RadialMap {
   constructor() {
     // The map needs its element in the page, which exists only after the first render.
     afterNextRender(() => {
-      this.map = createDetectionMap(this.container().nativeElement).addLayer(this.drawing);
+      this.map = createDetectionMap(this.container().nativeElement)
+        .addLayer(this.drawing)
+        .addLayer(this.choice)
+        .on('click', (event) => {
+          // After a trip around the world Leaflet counts past 180 degrees; wrap() brings it back.
+          const { lat, lng } = event.latlng.wrap();
+          this.picked.emit({ lat: round(lat), lon: round(lng) });
+        });
     });
     inject(DestroyRef).onDestroy(() => this.map?.remove());
 
     // After the render: the list of a result takes some of the width, and only then is the
     // new size of the map known.
     afterRenderEffect(() => this.draw(this.result()));
+    effect(() => this.drawChoice(this.area()));
     effect(() => this.show(this.selected()));
+  }
+
+  private drawChoice(area: RadialArea | null): void {
+    this.choice.clearLayers();
+    if (area !== null) {
+      this.choice.addLayer(
+        L.circle([area.lat, area.lon], {
+          radius: area.radiusMeters,
+          className: 'choice',
+          interactive: false,
+        }),
+      );
+    }
   }
 
   private draw(result: RadialAnalysisResponse | null): void {

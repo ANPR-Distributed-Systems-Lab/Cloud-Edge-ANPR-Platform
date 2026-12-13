@@ -6,7 +6,7 @@
   </div>
 
   <div class="panel-body">
-    <app-radial-form (analyze)="analyze($event)" />
+    <app-radial-form #form (analyze)="analyze($event)" (areaChanged)="area.set($event)" />
 
     @if (loading()) {
       <p class="loading" role="status">Loading…</p>
@@ -27,9 +27,11 @@
       <section>
         <h2>Map</h2>
         <app-radial-map
+          [area]="area()"
           [result]="result()"
           [selected]="selected()"
           (details)="opened.set($event)"
+          (picked)="form.setPoint($event)"
         />
       </section>
 

@@ -222,13 +222,6 @@ app-live-feed-map {
       letter-spacing: 0.2em;
       text-transform: uppercase;
     }
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      color: var(--app-color-accent);
-    }
   }
 
   .leaflet-popup-close-button {

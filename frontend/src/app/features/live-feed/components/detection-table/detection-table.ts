@@ -13,4 +13,5 @@ import { DetectionResponse } from '../../../../api/generated/operations';
 export class DetectionTable {
   readonly detections = input.required<DetectionResponse[]>();
   readonly selected = output<DetectionResponse>();
+  readonly details = output<DetectionResponse>();
 }

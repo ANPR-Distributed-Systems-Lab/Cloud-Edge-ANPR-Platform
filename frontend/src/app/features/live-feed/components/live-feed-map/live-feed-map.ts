@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   input,
+  output,
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
@@ -43,6 +44,8 @@ export class LiveFeedMap {
   readonly selected = input<DetectionResponse | null>(null);
   /** Length of the route, in minutes, for the header over the map. */
   readonly windowMinutes = input.required<number>();
+  /** The detection whose details were asked for in its popup. */
+  readonly details = output<DetectionResponse>();
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('map');
 
@@ -143,13 +146,10 @@ export class LiveFeedMap {
     }
     const time = content.appendChild(document.createElement('p'));
     time.textContent = new Date(detection.detectedAt).toLocaleString();
-    if (detection.imageUrl) {
-      const link = content.appendChild(document.createElement('a'));
-      link.href = detection.imageUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      link.textContent = 'Open the photo';
-    }
+    const details = content.appendChild(document.createElement('button'));
+    details.type = 'button';
+    details.textContent = 'Details';
+    details.addEventListener('click', () => this.details.emit(detection));
     return content;
   }
 

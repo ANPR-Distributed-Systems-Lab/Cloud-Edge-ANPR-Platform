@@ -6,7 +6,7 @@
           <th scope="col">Detected</th>
           <th scope="col">Plate</th>
           <th scope="col">Position</th>
-          <th scope="col">Photo</th>
+          <th scope="col">Details</th>
         </tr>
       </thead>
       <tbody>
@@ -31,15 +31,14 @@
               <span>{{ detection.position.lon | number: '1.5-5' }}</span>
             </td>
             <td>
-              @if (detection.imageUrl) {
-                <a
-                  [href]="detection.imageUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  [attr.aria-label]="'Open the photo of ' + detection.plate"
-                  >Open</a
-                >
-              }
+              <button
+                type="button"
+                class="details"
+                (click)="details.emit(detection)"
+                [attr.aria-label]="'Details of ' + detection.plate"
+              >
+                Details
+              </button>
             </td>
           </tr>
         }

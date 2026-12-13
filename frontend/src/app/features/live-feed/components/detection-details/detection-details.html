@@ -1,0 +1,58 @@
+<dialog #dialog aria-labelledby="detection-details-title" (close)="closed.emit()">
+  <header>
+    <h2 id="detection-details-title">{{ detection().plate }}</h2>
+    @if (detection().alertId) {
+      <span class="badge">Wanted</span>
+    }
+    <button type="button" class="close" aria-label="Close" (click)="dialog.close()">×</button>
+  </header>
+
+  <div class="content">
+    <div class="photo">
+      @if (photoFailed()) {
+        <p role="status">Photo not available yet.</p>
+        <button type="button" (click)="loadPhoto()">Try again</button>
+      } @else if (photoUrl(); as url) {
+        <a [href]="url" target="_blank" rel="noopener noreferrer">
+          <img
+            [src]="url"
+            [alt]="'Photo of ' + detection().plate + ', opens in full size'"
+            (error)="photoFailed.set(true)"
+          />
+        </a>
+      } @else {
+        <p role="status">Loading the photo…</p>
+      }
+    </div>
+
+    <dl>
+      <div>
+        <dt>Detected</dt>
+        <dd>{{ detection().detectedAt | date: 'medium' }}</dd>
+      </div>
+      <div>
+        <dt>Camera position</dt>
+        <dd>
+          {{ detection().position.lat | number: '1.5-5' }},
+          {{ detection().position.lon | number: '1.5-5' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Text confidence</dt>
+        <dd>{{ detection().ocrConfidence | percent }}</dd>
+      </div>
+      <div>
+        <dt>Plate confidence</dt>
+        <dd>{{ detection().detectorConfidence | percent }}</dd>
+      </div>
+      <div>
+        <dt>Device ID</dt>
+        <dd class="id">{{ detection().deviceId }}</dd>
+      </div>
+      <div>
+        <dt>Detection ID</dt>
+        <dd class="id">{{ detection().detectionId }}</dd>
+      </div>
+    </dl>
+  </div>
+</dialog>

@@ -102,12 +102,10 @@ tr.wanted {
   text-transform: uppercase;
 }
 
-/* Links in the table: large enough to hit (44 px), underlined so they read as links. */
-td a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--app-color-accent);
+/* Narrower than a page button, so the column stays small. */
+.details {
+  padding-inline: 0.75rem;
+  font-size: 0.85rem;
 }
 
 .empty {

@@ -49,6 +49,17 @@ function page(
   return { detections, nextCursor, hasMore, devices: [DEVICE] };
 }
 
+/** The test DOM has no showModal() and close(), so they do here what the browser does. */
+function stubDialog(): void {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 /** A failure that may pass by itself: no connection, or an error of the server. */
 type Transient = 'network' | 503;
 
@@ -64,6 +75,7 @@ describe('LiveFeedPage', () => {
   beforeEach(async () => {
     // Before the component exists: its polling timer starts in the constructor.
     vi.useFakeTimers();
+    stubDialog();
     TestBed.configureTestingModule({
       imports: [LiveFeedPage],
       providers: [
@@ -144,7 +156,7 @@ describe('LiveFeedPage', () => {
     const headers = [...fixture.nativeElement.querySelectorAll('thead th')].map((header: Element) =>
       header.textContent!.trim(),
     );
-    expect(headers).toEqual(['Detected', 'Plate', 'Position', 'Photo']);
+    expect(headers).toEqual(['Detected', 'Plate', 'Position', 'Details']);
   });
 
   it('polls again after 5 seconds from the cursor and puts the new detections on top', async () => {
@@ -337,6 +349,133 @@ describe('LiveFeedPage', () => {
     await render();
 
     expect(text()).toContain('The live feed could not be loaded.');
+  });
+
+  describe('details window', () => {
+    const WANTED = { ...detection('BBB222', 'alert-1'), imageUrl: '/old.jpg' };
+
+    beforeEach(async () => {
+      feedRequest().flush(page([detection('AAA111'), WANTED], 'c1'));
+      await render();
+    });
+
+    function details(): HTMLDialogElement | null {
+      return fixture.nativeElement.querySelector('dialog');
+    }
+
+    function photo(): HTMLImageElement | null {
+      return fixture.nativeElement.querySelector('dialog img');
+    }
+
+    /** The request for the fresh photo link of a detection. */
+    function photoRequest(plate: string): TestRequest {
+      return http.expectOne(`/api/v1/detections/id-${plate}`);
+    }
+
+    async function openFromList(plate: string): Promise<void> {
+      fixture.nativeElement.querySelector(`[aria-label="Details of ${plate}"]`).click();
+      await render();
+    }
+
+    it('opens from the list with everything known about the detection', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+
+      expect(details()!.open).toBe(true);
+      expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
+      expect(details()!.querySelector('.badge')!.textContent).toBe('Wanted');
+      const values = [...details()!.querySelectorAll('dd')].map((value) =>
+        value.textContent!.replace(/\s+/g, ' ').trim(),
+      );
+      expect(values[0]).toContain('2026');
+      expect(values.slice(1)).toEqual([
+        '52.23000, 21.01000',
+        '88%',
+        '90%',
+        DEVICE.deviceId,
+        'id-BBB222',
+      ]);
+    });
+
+    it('does not call a plate without an alert wanted', async () => {
+      await openFromList('AAA111');
+      photoRequest('AAA111').flush(detection('AAA111'));
+
+      expect(details()!.querySelector('.badge')).toBeNull();
+    });
+
+    it('opens from the popup of a pin', async () => {
+      fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
+      await render();
+      fixture.nativeElement.querySelector('.leaflet-popup-content button').click();
+      await render();
+      photoRequest('BBB222').flush(WANTED);
+
+      expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
+    });
+
+    it('shows the photo from a fresh link, not from the one in the list', async () => {
+      await openFromList('BBB222');
+      expect(details()!.textContent).toContain('Loading the photo');
+      expect(photo()).toBeNull();
+
+      photoRequest('BBB222').flush({ ...WANTED, imageUrl: '/fresh.jpg' });
+      await render();
+
+      expect(photo()!.getAttribute('src')).toBe('/fresh.jpg');
+      expect(photo()!.closest('a')!.getAttribute('href')).toBe('/fresh.jpg');
+    });
+
+    it('says so when the photo does not open, and asks again with Try again', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      await render();
+
+      photo()!.dispatchEvent(new Event('error'));
+      await render();
+      expect(photo()).toBeNull();
+      expect(details()!.textContent).toContain('Photo not available yet.');
+
+      details()!.querySelector<HTMLButtonElement>('.photo button')!.click();
+      await render();
+      expect(details()!.textContent).toContain('Loading the photo');
+      photoRequest('BBB222').flush({ ...WANTED, imageUrl: '/fresh.jpg' });
+      await render();
+      expect(photo()!.getAttribute('src')).toBe('/fresh.jpg');
+      expect(details()!.textContent).not.toContain('Photo not available yet.');
+    });
+
+    it('says so when the detection has no photo link', async () => {
+      await openFromList('AAA111');
+      photoRequest('AAA111').flush(detection('AAA111'));
+      await render();
+
+      expect(details()!.textContent).toContain('Photo not available yet.');
+    });
+
+    it.each<Transient>(['network', 503])('tells about a %s error only once', async (failure) => {
+      await openFromList('BBB222');
+      fail(photoRequest('BBB222'), failure);
+      await render();
+
+      expect(details()!.textContent).toContain('Photo not available yet.');
+      expect(notifications.notice()).toBeNull();
+    });
+
+    it('stays open while the feed goes on, until it is closed', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      feedRequest().flush(page([detection('CCC333')], 'c2'));
+      await render();
+      expect(plates()).toEqual(['CCC333', 'BBB222', 'AAA111']);
+      expect(details()!.open).toBe(true);
+
+      details()!.querySelector<HTMLButtonElement>('.close')!.click();
+      await render();
+      expect(details()).toBeNull();
+    });
   });
 
   /** What the browser does when the tab is hidden or shown: changes document.hidden and tells. */

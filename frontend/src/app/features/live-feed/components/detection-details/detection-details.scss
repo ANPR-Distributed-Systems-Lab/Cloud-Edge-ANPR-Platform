@@ -1,0 +1,116 @@
+/* Opaque, unlike the panels: the page under the window must not show through the text. */
+dialog {
+  width: min(64rem, 100% - 2rem);
+  max-height: calc(100% - 2rem);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--app-color-border-strong);
+  background: var(--app-color-page);
+  color: var(--app-color-text);
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+  }
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--app-color-border);
+  background: var(--app-color-panel-header);
+}
+
+h2 {
+  margin: 0;
+  color: var(--app-color-brand);
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+
+.badge {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--app-color-alert);
+  color: var(--app-color-alert);
+  font-family: var(--app-font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.close {
+  width: 44px;
+  margin-left: auto;
+  padding: 0;
+  border-color: transparent;
+  font-size: 1.5rem;
+  letter-spacing: 0;
+}
+
+.content {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+/* The box keeps its height while the photo loads, so the window does not jump. */
+.photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 16rem;
+  border: 1px solid var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+
+  a {
+    display: block;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 65dvh;
+  }
+}
+
+dl {
+  margin: 0;
+
+  > div {
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--app-color-border);
+  }
+
+  dt {
+    margin-bottom: 0.2rem;
+    color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    font-size: 0.72rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--app-font-display);
+    font-size: 1.1rem;
+    letter-spacing: 0.04em;
+  }
+
+  .id {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Photo and data side by side when there is room. */
+@media (min-width: 900px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+  }
+}

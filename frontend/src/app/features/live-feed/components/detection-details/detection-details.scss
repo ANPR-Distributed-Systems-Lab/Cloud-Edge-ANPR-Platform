@@ -13,13 +13,19 @@ dialog {
   }
 }
 
+/* Stays on top while the window scrolls, so Close is always at hand. */
 header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 1rem;
   padding: 0.5rem 0.75rem 0.5rem 1.5rem;
   border-bottom: 1px solid var(--app-color-border);
-  background: var(--app-color-panel-header);
+  background:
+    linear-gradient(var(--app-color-panel-header), var(--app-color-panel-header)),
+    var(--app-color-page);
 }
 
 h2 {
@@ -78,21 +84,37 @@ h2 {
   }
 }
 
-dl {
-  margin: 0;
+h3 {
+  margin: 1.25rem 0 0;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--app-color-border);
+  color: var(--app-color-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
 
-  > div {
-    padding: 0.6rem 0;
-    border-bottom: 1px solid var(--app-color-border);
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+/* Two values in a row; a description or an ID takes the whole row. */
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1rem;
+  margin: 0.6rem 0 0;
+
+  .wide {
+    grid-column: 1 / -1;
   }
 
   dt {
-    margin-bottom: 0.2rem;
     color: var(--app-color-muted);
     font-family: var(--app-font-display);
-    font-size: 0.72rem;
-    letter-spacing: 0.25em;
-    text-transform: uppercase;
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
   }
 
   dd {
@@ -100,17 +122,24 @@ dl {
     font-family: var(--app-font-display);
     font-size: 1.1rem;
     letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
   }
 
   .id {
     font-size: 0.9rem;
-    overflow-wrap: anywhere;
   }
+}
+
+.incomplete {
+  margin: 1.25rem 0 0;
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
 }
 
 /* Photo and data side by side when there is room. */
 @media (min-width: 900px) {
   .content {
-    grid-template-columns: minmax(0, 1fr) 18rem;
+    grid-template-columns: minmax(0, 1fr) 22rem;
   }
 }

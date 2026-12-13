@@ -6,10 +6,13 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  AlertResponse,
+  DetectionPage,
   DetectionResponse,
   DeviceLiveState,
   LiveFeedResponse,
   provideApi,
+  SortDirection,
 } from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
 import { NotificationService } from '../../../../core/notification.service';
@@ -359,6 +362,47 @@ describe('LiveFeedPage', () => {
       await render();
     });
 
+    const ALERT: AlertResponse = {
+      alertId: 'alert-1',
+      plate: 'BBB222',
+      alertText: 'Stolen, black VW',
+      createdAt: '2026-12-05T10:00:00Z',
+      version: 0,
+    };
+
+    afterEach(() => {
+      // The tests of other parts of the window leave these two unanswered.
+      http.match((request) => request.url.includes('/alerts/') || request.url.endsWith('/search'));
+    });
+
+    function alertRequest(): TestRequest {
+      return http.expectOne('/api/v1/alerts/alert-1');
+    }
+
+    /** The request for the newest (Desc) or the oldest (Asc) detection of the plate. */
+    function historyRequest(direction: SortDirection): TestRequest {
+      return http.expectOne(
+        (request) =>
+          request.url.endsWith('/search') && request.params.get('direction') === direction,
+      );
+    }
+
+    function historyPage(detectedAt: string): DetectionPage {
+      return {
+        items: [{ ...detection('BBB222'), detectedAt }],
+        page: { page: 0, size: 1, totalElements: 4, totalPages: 4 },
+      };
+    }
+
+    /** The value shown under a label, or undefined when the label is not there. */
+    function value(label: string): string | undefined {
+      return [...details()!.querySelectorAll('dl > div')]
+        .find((row) => row.querySelector('dt')!.textContent === label)
+        ?.querySelector('dd')!
+        .textContent!.replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function details(): HTMLDialogElement | null {
       return fixture.nativeElement.querySelector('dialog');
     }
@@ -384,17 +428,60 @@ describe('LiveFeedPage', () => {
       expect(details()!.open).toBe(true);
       expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
       expect(details()!.querySelector('.badge')!.textContent).toBe('Wanted');
-      const values = [...details()!.querySelectorAll('dd')].map((value) =>
-        value.textContent!.replace(/\s+/g, ' ').trim(),
-      );
-      expect(values[0]).toContain('2026');
-      expect(values.slice(1)).toEqual([
-        '52.23000, 21.01000',
-        '88%',
-        '90%',
-        DEVICE.deviceId,
-        'id-BBB222',
-      ]);
+      expect(value('Detected')).toContain('Dec 6, 2026');
+      expect(value('Camera position')).toBe('52.23000, 21.01000');
+      expect(value('Text confidence')).toBe('88%');
+      expect(value('Plate confidence')).toBe('90%');
+      expect(value('Device ID')).toBe(DEVICE.deviceId);
+      expect(value('Detection ID')).toBe('id-BBB222');
+    });
+
+    it('shows the description of the alert and when it was added', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      alertRequest().flush(ALERT);
+      await render();
+
+      expect(value('Description')).toBe('Stolen, black VW');
+      expect(value('Added')).toContain('Dec 5, 2026');
+    });
+
+    it('says so when the alert has no description', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      alertRequest().flush({ ...ALERT, alertText: null });
+      await render();
+
+      expect(value('Description')).toBe('No description');
+    });
+
+    it('shows how often the plate was seen, and the first and the last time', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      const newest = historyRequest(SortDirection.Desc);
+      expect(newest.request.params.get('plate')).toBe('BBB222');
+      expect(newest.request.params.get('sort')).toBe('DETECTED_AT');
+      expect(newest.request.params.get('size')).toBe('1');
+      newest.flush(historyPage('2026-12-13T10:00:00Z'));
+      historyRequest(SortDirection.Asc).flush(historyPage('2026-12-02T10:00:00Z'));
+      await render();
+
+      expect(value('Times seen')).toBe('4');
+      expect(value('First seen')).toContain('Dec 2, 2026');
+      expect(value('Last seen')).toContain('Dec 13, 2026');
+    });
+
+    it.each(['alert', 'history'])('keeps the rest when the %s cannot be loaded', async (part) => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      const failed = part === 'alert' ? alertRequest() : historyRequest(SortDirection.Asc);
+      fail(failed, 503);
+      await render();
+
+      expect(details()!.textContent).toContain('Some details could not be loaded.');
+      expect(notifications.notice()).toBeNull();
+      expect(photo()).not.toBeNull();
+      expect(value('Text confidence')).toBe('88%');
     });
 
     it('does not call a plate without an alert wanted', async () => {
@@ -402,6 +489,8 @@ describe('LiveFeedPage', () => {
       photoRequest('AAA111').flush(detection('AAA111'));
 
       expect(details()!.querySelector('.badge')).toBeNull();
+      http.expectNone((request) => request.url.includes('/alerts/'));
+      expect(value('Description')).toBeUndefined();
     });
 
     it('opens from the popup of a pin', async () => {

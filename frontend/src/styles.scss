@@ -126,6 +126,29 @@ button:hover:not(:disabled) {
   background: var(--app-color-highlight);
 }
 
+/* An action or a link shown as underlined text, where a framed button would be too heavy. */
+a.text-link,
+button.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-color-accent);
+  font-family: var(--app-font-display);
+  font-size: 1rem;
+  font-weight: normal;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-transform: none;
+
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration-thickness: 2px;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--app-color-accent);
   outline-offset: 2px;

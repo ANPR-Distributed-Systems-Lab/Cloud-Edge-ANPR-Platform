@@ -507,6 +507,25 @@ describe('LiveFeedPage', () => {
       expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
     });
 
+    it('links to the full photo in the popup, next to the details', async () => {
+      fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
+      await render();
+
+      const photoLink = fixture.nativeElement.querySelector('.leaflet-popup-content a');
+      expect(photoLink.textContent).toBe('View photo');
+      expect(photoLink.getAttribute('href')).toBe('/old.jpg');
+      expect(photoLink.target).toBe('_blank');
+    });
+
+    it('has no photo link in the popup of a detection without a photo', async () => {
+      fixture.nativeElement.querySelector('[aria-label="Show AAA111 on the map"]').click();
+      await render();
+
+      const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+      expect(popup.querySelector('button').textContent).toBe('Details');
+      expect(popup.querySelector('a')).toBeNull();
+    });
+
     it('shows the photo from a fresh link, not from the one in the list', async () => {
       await openFromList('BBB222');
       expect(details()!.textContent).toContain('Loading the photo');

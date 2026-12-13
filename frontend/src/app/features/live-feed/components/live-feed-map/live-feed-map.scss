@@ -224,6 +224,11 @@ app-live-feed-map {
     }
   }
 
+  .links {
+    display: flex;
+    gap: 1.5rem;
+  }
+
   .leaflet-popup-close-button {
     color: var(--app-color-muted);
   }

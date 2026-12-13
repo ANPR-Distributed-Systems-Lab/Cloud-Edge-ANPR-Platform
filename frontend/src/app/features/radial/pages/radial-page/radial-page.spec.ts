@@ -7,6 +7,7 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   DetectionResponse,
+  DeviceTrack,
   provideApi,
   RadialAnalysisResponse,
 } from '../../../../api/generated/operations';
@@ -29,12 +30,29 @@ function detection(plate: string, detectedAt: string): DetectionResponse {
   };
 }
 
+const TRACK: DeviceTrack = {
+  deviceId: 'device-1',
+  truncated: false,
+  points: [
+    {
+      locationId: 'point-1',
+      position: { lat: 50.287, lon: 18.674 },
+      recordedAt: '2026-12-06T11:59:00Z',
+    },
+    {
+      locationId: 'point-2',
+      position: { lat: 50.2885, lon: 18.6754 },
+      recordedAt: '2026-12-06T12:00:00Z',
+    },
+  ],
+};
+
 function resultOf(detections: DetectionResponse[], truncated = false): RadialAnalysisResponse {
   return {
     center: { lat: 50.2885, lon: 18.6754 },
     radiusMeters: 500,
     detections,
-    tracks: [],
+    tracks: [TRACK],
     truncated,
   };
 }
@@ -86,6 +104,11 @@ describe('RadialPage', () => {
   /** The one analysis waiting now; fails if there is none or more than one. */
   function request(): TestRequest {
     return http.expectOne((sent) => sent.url === PATH);
+  }
+
+  /** How many shapes of a class are drawn on the map. */
+  function drawn(className: string): number {
+    return fixture.nativeElement.querySelectorAll(`.map path.${className}`).length;
   }
 
   async function answer(result: RadialAnalysisResponse): Promise<void> {
@@ -180,6 +203,63 @@ describe('RadialPage', () => {
 
     expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('AAA111');
     http.match(() => true);
+  });
+
+  it('draws the circle, the route and a pin for each detection', async () => {
+    expect(drawn('area')).toBe(0);
+    await analyze();
+    await answer(
+      resultOf([
+        detection('AAA111', '2026-12-06T12:00:00Z'),
+        { ...detection('BBB222', '2026-12-07T08:00:00Z'), alertId: 'alert-1' },
+      ]),
+    );
+
+    expect(drawn('area')).toBe(1);
+    expect(drawn('route')).toBe(1);
+    expect(drawn('pin')).toBe(2);
+    expect(drawn('wanted')).toBe(1);
+    expect(text()).not.toContain('recorded no route');
+  });
+
+  it('removes the old drawing when a new analysis starts', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await analyze();
+    expect(drawn('area') + drawn('route') + drawn('pin')).toBe(0);
+
+    await answer(resultOf([detection('BBB222', '2026-12-06T12:00:00Z')]));
+    expect(drawn('area')).toBe(1);
+    expect(drawn('pin')).toBe(1);
+  });
+
+  it('opens the pin of a plate picked in the list, and its details from there', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    await analyze();
+    await answer(
+      resultOf([
+        detection('AAA111', '2026-12-06T12:00:00Z'),
+        detection('BBB222', '2026-12-07T08:00:00Z'),
+      ]),
+    );
+
+    fixture.nativeElement.querySelector('[aria-label="Show AAA111 on the map"]').click();
+    await render();
+    const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+    expect(popup.querySelector('strong').textContent).toBe('AAA111');
+
+    popup.querySelector('button').click();
+    await render();
+    expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('AAA111');
+    http.match(() => true);
+  });
+
+  it('says so when the device was not driving, as then no detection proves nothing', async () => {
+    await analyze();
+    await answer({ ...resultOf([]), tracks: [] });
+
+    expect(text()).toContain('The device recorded no route in this time range.');
+    expect(drawn('area')).toBe(1);
   });
 
   it('says so when nothing was detected there', async () => {

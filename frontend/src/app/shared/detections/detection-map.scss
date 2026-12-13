@@ -73,6 +73,11 @@
     border-radius: 50%;
   }
 
+  .line {
+    width: 18px;
+    border-top: 2px dashed var(--app-color-brand);
+  }
+
   .vehicle-dot {
     background: var(--app-color-brand);
     box-shadow: 0 0 0 3px var(--app-color-accent-soft);
@@ -147,13 +152,21 @@
     letter-spacing: 0.1em;
   }
 
-  /* Route of the last minutes: a thin light line, so the pins stay readable on top of it. */
+  /* Route of the device: a thin light line, so the pins stay readable on top of it. */
   .route {
     stroke: var(--app-color-brand);
     stroke-width: 2;
     stroke-opacity: 0.7;
     stroke-dasharray: 6 4;
     fill: none;
+  }
+
+  /* The analyzed circle of View 2. */
+  .area {
+    stroke: var(--app-color-border-strong);
+    stroke-width: 1.5;
+    fill: var(--app-color-accent);
+    fill-opacity: 0.07;
   }
 
   /* The device: a filled dot with a pulsing ring. */

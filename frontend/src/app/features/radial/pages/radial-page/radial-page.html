@@ -17,21 +17,40 @@
         <p class="empty" role="status">
           No detections within {{ result.radiusMeters }} m of this point in this time range.
         </p>
-      } @else {
-        <h2>Detections: {{ result.detections.length }}</h2>
-        @if (result.truncated) {
-          <p class="truncated">
-            There are more. Only the newest are shown: choose a shorter time range or a smaller
-            radius.
-          </p>
-        }
-        <app-detection-table
-          [detections]="newestFirst()"
-          [showDate]="true"
-          (details)="opened.set($event)"
-        />
+      }
+      @if (result.tracks.length === 0) {
+        <p class="empty">The device recorded no route in this time range.</p>
       }
     }
+
+    <div class="monitor" [class.with-list]="newestFirst().length > 0">
+      <section>
+        <h2>Map</h2>
+        <app-radial-map
+          [result]="result()"
+          [selected]="selected()"
+          (details)="opened.set($event)"
+        />
+      </section>
+
+      @if (newestFirst().length > 0) {
+        <section>
+          <h2>Detections: {{ newestFirst().length }}</h2>
+          @if (result()?.truncated) {
+            <p class="truncated">
+              There are more. Only the newest are shown: choose a shorter time range or a smaller
+              radius.
+            </p>
+          }
+          <app-detection-table
+            [detections]="newestFirst()"
+            [showDate]="true"
+            (selected)="selected.set($event)"
+            (details)="opened.set($event)"
+          />
+        </section>
+      }
+    </div>
   </div>
 </section>
 

@@ -9,6 +9,8 @@
 .table-scroll {
   max-height: var(--monitor-height, none);
   overflow: auto;
+  /* Keeps room for the scrollbar, which would otherwise cover the last pixels of the rows. */
+  scrollbar-gutter: stable;
   border: 1px solid var(--app-color-border);
 }
 

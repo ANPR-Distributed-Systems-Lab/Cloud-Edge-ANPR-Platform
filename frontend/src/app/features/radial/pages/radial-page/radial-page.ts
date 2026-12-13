@@ -19,6 +19,7 @@ import { NotificationService } from '../../../../core/notification.service';
 import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
 import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
 import { RadialForm, RadialQuery } from '../../components/radial-form/radial-form';
+import { RadialMap } from '../../components/radial-map/radial-map';
 
 /** The API returns at most this many points of the route. */
 const MAX_TRACK_POINTS = 5000;
@@ -26,7 +27,7 @@ const MAX_TRACK_POINTS = 5000;
 /** View 2: which plates were detected near a point in a time range (GET /radial-analysis). */
 @Component({
   selector: 'app-radial-page',
-  imports: [DetectionDetails, DetectionTable, RadialForm],
+  imports: [DetectionDetails, DetectionTable, RadialForm, RadialMap],
   templateUrl: './radial-page.html',
   styleUrl: './radial-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +41,8 @@ export class RadialPage {
   protected readonly result = signal<RadialAnalysisResponse | null>(null);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  // Never equal, so picking the same plate again still moves the map back to it.
+  protected readonly selected = signal<DetectionResponse | null>(null, { equal: () => false });
   /** The detection whose details window is open. */
   protected readonly opened = signal<DetectionResponse | null>(null);
   /** The API returns the oldest first; the list shows the newest on top. */

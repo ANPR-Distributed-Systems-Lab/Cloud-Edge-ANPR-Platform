@@ -23,8 +23,8 @@ import {
   DetectionsService,
   DetectionSortField,
   SortDirection,
-} from '../../../../api/generated/operations';
-import { QUIET_TRANSIENT_ERRORS } from '../../../../core/error.interceptor';
+} from '../../../api/generated/operations';
+import { QUIET_TRANSIENT_ERRORS } from '../../../core/error.interceptor';
 
 // The window tells about missing data itself, so the interceptor does not say it again.
 const QUIET = { context: new HttpContext().set(QUIET_TRANSIENT_ERRORS, true) };

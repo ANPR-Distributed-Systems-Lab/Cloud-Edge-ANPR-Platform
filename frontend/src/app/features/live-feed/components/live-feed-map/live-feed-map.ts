@@ -13,11 +13,7 @@ import {
 } from '@angular/core';
 import * as L from 'leaflet';
 import { DetectionResponse, DeviceLiveState } from '../../../../api/generated/operations';
-
-// A constant until the tile URL is part of the runtime config (public/config.json).
-const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+import { createDetectionMap, detectionPin } from '../../../../shared/detections/detection-map';
 
 /** Closest zoom of the first fit, so a short route is not shown at street level. */
 const DEVICE_ZOOM = 15;
@@ -30,10 +26,11 @@ const DEVICE_ZOOM = 15;
 @Component({
   selector: 'app-live-feed-map',
   templateUrl: './live-feed-map.html',
-  styleUrl: './live-feed-map.scss',
+  styleUrl: '../../../../shared/detections/detection-map.scss',
+  host: { class: 'detection-map' },
   // Leaflet builds the map elements itself, outside the Angular template, so emulated style
   // encapsulation would never reach them. Every rule in the stylesheet starts with the host
-  // selector instead.
+  // class instead.
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -68,12 +65,9 @@ export class LiveFeedMap {
   constructor() {
     // The map needs its element in the page, which exists only after the first render.
     afterNextRender(() => {
-      this.map = L.map(this.container().nativeElement)
-        .setView([52.23, 21.01], 12)
-        .addLayer(L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }))
+      this.map = createDetectionMap(this.container().nativeElement)
         .addLayer(this.route)
-        .addLayer(this.pins)
-        .addControl(L.control.scale({ imperial: false }));
+        .addLayer(this.pins);
       // The effects ran before the map existed and could not place the vehicle on it.
       this.drawDevice(this.device());
     });
@@ -112,14 +106,8 @@ export class LiveFeedMap {
       if (this.pinsById.has(detection.detectionId)) {
         continue;
       }
-      const wanted = detection.alertId != null;
-      const pin = L.circleMarker([detection.position.lat, detection.position.lon], {
-        className: wanted ? 'pin wanted' : 'pin',
-        radius: wanted ? 7 : 5,
-      })
-        .bindTooltip(detection.plate)
-        .bindPopup(() => this.popup(detection))
-        .addTo(this.pins);
+      const pin = detectionPin(detection, (picked) => this.details.emit(picked));
+      pin.addTo(this.pins);
       this.pinsById.set(detection.detectionId, pin);
     }
     this.fitOnce();
@@ -132,36 +120,6 @@ export class LiveFeedMap {
     }
     this.map.setView(pin.getLatLng(), Math.max(this.map.getZoom(), DEVICE_ZOOM + 1));
     pin.openPopup();
-  }
-
-  /** Content of a pin's popup, built from DOM nodes so no text from the API is read as HTML. */
-  private popup(detection: DetectionResponse): HTMLElement {
-    const content = document.createElement('div');
-    const plate = content.appendChild(document.createElement('strong'));
-    plate.textContent = detection.plate;
-    if (detection.alertId != null) {
-      const badge = content.appendChild(document.createElement('span'));
-      badge.className = 'badge';
-      badge.textContent = 'Wanted';
-    }
-    const time = content.appendChild(document.createElement('p'));
-    time.textContent = new Date(detection.detectedAt).toLocaleString();
-    const links = content.appendChild(document.createElement('div'));
-    links.className = 'links';
-    if (detection.imageUrl) {
-      const photo = links.appendChild(document.createElement('a'));
-      photo.className = 'text-link';
-      photo.href = detection.imageUrl;
-      photo.target = '_blank';
-      photo.rel = 'noopener noreferrer';
-      photo.textContent = 'View photo';
-    }
-    const details = links.appendChild(document.createElement('button'));
-    details.type = 'button';
-    details.className = 'text-link';
-    details.textContent = 'Details';
-    details.addEventListener('click', () => this.details.emit(detection));
-    return content;
   }
 
   /** The first time there is anything to show, fits the view to the route, device and pins. */

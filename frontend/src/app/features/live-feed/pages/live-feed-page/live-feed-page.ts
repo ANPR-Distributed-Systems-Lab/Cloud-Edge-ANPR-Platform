@@ -25,8 +25,8 @@ import {
 } from '../../../../api/generated/operations';
 import { QUIET_TRANSIENT_ERRORS } from '../../../../core/error.interceptor';
 import { isHandledGlobally, isTransient } from '../../../../core/http/error-messages';
-import { DetectionDetails } from '../../components/detection-details/detection-details';
-import { DetectionTable } from '../../components/detection-table/detection-table';
+import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
+import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
 import { LiveFeedMap } from '../../components/live-feed-map/live-feed-map';
 
 // A constant until poll intervals are part of the runtime config (public/config.json).

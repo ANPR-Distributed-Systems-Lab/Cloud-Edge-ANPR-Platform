@@ -1,14 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Amplify } from 'aws-amplify';
-import { fetchAuthSession, signIn, signOut } from 'aws-amplify/auth';
+import { confirmSignIn, fetchAuthSession, signIn, signOut } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import { sessionStorage as amplifySessionStorage } from 'aws-amplify/utils';
 import { AppConfigService, CognitoConfig } from './app-config.service';
-import { AuthService } from './auth.service';
+import { AuthService, SignInResult } from './auth.service';
 
 vi.mock('aws-amplify', () => ({ Amplify: { configure: vi.fn() } }));
 vi.mock('aws-amplify/auth', () => ({
+  confirmSignIn: vi.fn(),
   fetchAuthSession: vi.fn(),
   signIn: vi.fn(),
   signOut: vi.fn(),
@@ -102,7 +103,7 @@ describe('AuthService', () => {
         nextStep: { signInStep: 'DONE' },
       });
 
-      await auth.signIn('anna', 'secret');
+      expect(await auth.signIn('anna', 'secret')).toBe(SignInResult.Done);
       expect(signIn).toHaveBeenCalledWith({ username: 'anna', password: 'secret' });
       expect(auth.signedIn()).toBe(true);
 
@@ -111,15 +112,67 @@ describe('AuthService', () => {
       expect(auth.signedIn()).toBe(false);
     });
 
-    it('stays signed out when Cognito asks for a further step', async () => {
+    it('ends the session the tab still holds and signs in again, as after a reload without a connection', async () => {
+      const alreadySignedIn = new Error('There is already a signed in user.');
+      alreadySignedIn.name = 'UserAlreadyAuthenticatedException';
+      vi.mocked(signIn)
+        .mockRejectedValueOnce(alreadySignedIn)
+        .mockResolvedValueOnce({ isSignedIn: true, nextStep: { signInStep: 'DONE' } });
+
+      await auth.signIn('anna', 'secret');
+
+      expect(signOut).toHaveBeenCalledTimes(1);
+      expect(signIn).toHaveBeenCalledTimes(2);
+      expect(auth.signedIn()).toBe(true);
+    });
+
+    it('does not try again after any other sign-in error', async () => {
+      const wrongPassword = new Error('Incorrect username or password.');
+      wrongPassword.name = 'NotAuthorizedException';
+      vi.mocked(signIn).mockRejectedValueOnce(wrongPassword);
+
+      await expect(auth.signIn('anna', 'wrong')).rejects.toBe(wrongPassword);
+
+      expect(signIn).toHaveBeenCalledTimes(1);
+      expect(signOut).not.toHaveBeenCalled();
+      expect(auth.signedIn()).toBe(false);
+    });
+
+    it('stays signed out when Cognito asks for a step the app does not support', async () => {
+      vi.mocked(signIn).mockResolvedValue({
+        isSignedIn: false,
+        nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_SMS_CODE' },
+      });
+
+      await expect(auth.signIn('anna', 'secret')).rejects.toThrow(
+        'Sign-in needs a further step: CONFIRM_SIGN_IN_WITH_SMS_CODE.',
+      );
+      expect(auth.signedIn()).toBe(false);
+    });
+
+    it('is signed in only after a temporary password is replaced with a new one', async () => {
       vi.mocked(signIn).mockResolvedValue({
         isSignedIn: false,
         nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED' },
-      } as Awaited<ReturnType<typeof signIn>>);
+      });
+      vi.mocked(confirmSignIn).mockResolvedValue({
+        isSignedIn: true,
+        nextStep: { signInStep: 'DONE' },
+      });
 
-      await expect(auth.signIn('anna', 'secret')).rejects.toThrow(
-        'Sign-in needs a further step: CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED.',
-      );
+      expect(await auth.signIn('anna', 'temporary')).toBe(SignInResult.NewPasswordRequired);
+      expect(auth.signedIn()).toBe(false);
+
+      await auth.confirmNewPassword('My-new-password-1');
+      expect(confirmSignIn).toHaveBeenCalledWith({ challengeResponse: 'My-new-password-1' });
+      expect(auth.signedIn()).toBe(true);
+    });
+
+    it('stays signed out when Cognito refuses the new password', async () => {
+      const refused = new Error('Password does not conform to policy.');
+      vi.mocked(confirmSignIn).mockRejectedValue(refused);
+
+      await expect(auth.confirmNewPassword('My-new-password-1')).rejects.toBe(refused);
       expect(auth.signedIn()).toBe(false);
     });
 

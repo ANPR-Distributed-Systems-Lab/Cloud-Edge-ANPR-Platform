@@ -102,6 +102,31 @@ describe('authInterceptor', () => {
     expect(accessToken).toHaveBeenCalledTimes(2);
   });
 
+  it('fails like a lost connection when the token cannot be refreshed before the request', async () => {
+    accessToken.mockRejectedValue(new Error('A network error has occurred.'));
+    await get('/api/v1/device');
+
+    http.expectNone('/api/v1/device');
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect(failure?.status).toBe(0);
+  });
+
+  it('fails like a lost connection when the refresh after a 401 does not get through', async () => {
+    accessToken.mockImplementation(async (forceRefresh = false) => {
+      if (forceRefresh) {
+        throw new Error('A network error has occurred.');
+      }
+      return 'old';
+    });
+    await get('/api/v1/device');
+    http.expectOne('/api/v1/device').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await settle();
+
+    http.expectNone('/api/v1/device');
+    expect(failure).toBeInstanceOf(HttpErrorResponse);
+    expect(failure?.status).toBe(0);
+  });
+
   it('does not refresh on other errors', async () => {
     await get('/api/v1/device');
     http.expectOne('/api/v1/device').flush({}, { status: 403, statusText: 'Forbidden' });

@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  margin-bottom: 1.5rem;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 32rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+label {
+  color: var(--app-color-muted);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+input,
+textarea {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border);
+  border-radius: 0;
+  background: var(--app-color-input);
+  color: var(--app-color-brand);
+  font-family: var(--app-font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+
+  &:focus {
+    outline: none;
+    border-color: var(--app-color-accent);
+    box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+  }
+
+  /* aria-invalid drives both the screen reader and the red frame, so the two never disagree. */
+  &[aria-invalid='true'] {
+    border-color: var(--app-color-error);
+  }
+}
+
+/* Shown in capitals as it is typed; the form also sends capitals. */
+#plate {
+  max-width: 14rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.error {
+  margin: 0;
+  color: var(--app-color-error);
+  font-size: 0.85rem;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

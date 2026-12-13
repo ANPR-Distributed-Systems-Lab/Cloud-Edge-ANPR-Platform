@@ -41,6 +41,22 @@
               Live feed
             </a>
           </li>
+          <li>
+            <a
+              routerLink="/alerts"
+              routerLinkActive="active"
+              #alerts="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="alerts.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Alerts
+            </a>
+          </li>
         </ul>
       }
 

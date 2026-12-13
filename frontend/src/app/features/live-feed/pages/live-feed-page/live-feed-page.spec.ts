@@ -488,6 +488,28 @@ describe('LiveFeedPage', () => {
       expect(value('Text confidence')).toBe('88%');
     });
 
+    it.each([
+      { accuracyM: 3.24, fixAgeMs: 420, accuracy: '±3.2 m', age: '0.4 s' },
+      // Zero is a good reading, not a missing one.
+      { accuracyM: 0, fixAgeMs: 0, accuracy: '±0 m', age: '0.0 s' },
+      // A detection stored before these fields were kept.
+      { accuracyM: undefined, fixAgeMs: undefined, accuracy: undefined, age: undefined },
+    ])('shows how good the position is: $accuracy, $age', async (gps) => {
+      await vi.advanceTimersByTimeAsync(5_000);
+      const measured = {
+        ...detection('GPS333'),
+        accuracyM: gps.accuracyM,
+        fixAgeMs: gps.fixAgeMs,
+      };
+      feedRequest().flush(page([measured], 'c2'));
+      await render();
+      await openFromList('GPS333');
+      photoRequest('GPS333').flush(measured);
+
+      expect(value('GPS accuracy')).toBe(gps.accuracy);
+      expect(value('GPS reading age')).toBe(gps.age);
+    });
+
     it('does not call a plate without an alert wanted', async () => {
       await openFromList('AAA111');
       photoRequest('AAA111').flush(detection('AAA111'));

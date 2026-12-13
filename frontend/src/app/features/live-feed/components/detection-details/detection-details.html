@@ -53,6 +53,18 @@
             {{ detection().position.lon | number: '1.5-5' }}
           </dd>
         </div>
+        @if (detection().accuracyM != null) {
+          <div>
+            <dt>GPS accuracy</dt>
+            <dd>±{{ detection().accuracyM | number: '1.0-1' }} m</dd>
+          </div>
+        }
+        @if (detection().fixAgeMs != null) {
+          <div>
+            <dt>GPS reading age</dt>
+            <dd>{{ detection().fixAgeMs! / 1000 | number: '1.1-1' }} s</dd>
+          </div>
+        }
         <div>
           <dt>Text confidence</dt>
           <dd>{{ detection().ocrConfidence | percent }}</dd>

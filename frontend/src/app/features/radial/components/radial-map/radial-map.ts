@@ -84,15 +84,18 @@ export class RadialMap {
 
   private drawCircle(area: RadialArea | null): void {
     this.circle.clearLayers();
-    if (area !== null) {
-      this.circle.addLayer(
-        L.circle([area.lat, area.lon], {
-          radius: area.radiusMeters,
-          className: 'area',
-          interactive: false,
-        }),
-      );
+    if (area === null) {
+      return;
     }
+    const center = L.latLng(area.lat, area.lon);
+    this.circle.addLayer(
+      L.circle(center, { radius: area.radiusMeters, className: 'area', interactive: false }),
+    );
+    // Decoration only: an empty picture over the circle, drawn and turned by the stylesheet.
+    const radar = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    this.circle.addLayer(
+      L.svgOverlay(radar, center.toBounds(area.radiusMeters * 2), { className: 'radar' }),
+    );
   }
 
   private draw(result: RadialAnalysisResponse | null): void {

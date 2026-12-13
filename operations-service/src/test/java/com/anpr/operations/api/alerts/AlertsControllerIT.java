@@ -414,7 +414,8 @@ class AlertsControllerIT {
     }
 
     private static NewDetection detection(String plate, OffsetDateTime detectedAt) {
-        return new NewDetection(UUID.randomUUID(), plate, detectedAt, 52.2, 21.0, 0.9, 0.8, "images/x.jpg");
+        return new NewDetection(UUID.randomUUID(), plate, detectedAt, 52.2, 21.0, 0.9, 0.8, "images/x.jpg",
+                List.of(), null, null);
     }
 
     private static MockHttpServletRequestBuilder alertsOfDevice(String device) {

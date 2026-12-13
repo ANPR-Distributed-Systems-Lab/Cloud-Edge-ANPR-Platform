@@ -22,8 +22,12 @@ const DEVICE: DeviceLiveState = {
   lastSeenAt: '2026-12-06T10:00:00Z',
   lastPosition: { lat: 52.23297, lon: 21.028 },
   track: [
-    { position: { lat: 52.2, lon: 21.0 }, recordedAt: '2026-12-06T09:59:00Z' },
-    { position: { lat: 52.23297, lon: 21.028 }, recordedAt: '2026-12-06T10:00:00Z' },
+    { locationId: 'l1', position: { lat: 52.2, lon: 21.0 }, recordedAt: '2026-12-06T09:59:00Z' },
+    {
+      locationId: 'l2',
+      position: { lat: 52.23297, lon: 21.028 },
+      recordedAt: '2026-12-06T10:00:00Z',
+    },
   ],
 };
 

@@ -2,6 +2,7 @@ package com.anpr.operations.messaging.edge;
 
 import com.anpr.operations.internal.detections.DetectionService.NewDetection;
 import com.anpr.operations.internal.detections.DetectionService;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.locations.DeviceLocationService.NewDeviceLocation;
 import com.anpr.operations.internal.locations.DeviceLocationService;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,10 @@ class EdgeEventHandlerTest {
         verify(detectionService).store(DEVICE, List.of(new NewDetection(
                 UUID.fromString("0192f3a4-7c1f-7e11-8a02-6b7d4c9e1a01"), "WA12345",
                 OffsetDateTime.parse("2026-10-30T09:14:22.381Z"), 52.229676, 21.012229, 0.94, 0.88,
-                "images/7d3f2c1e-0000-4000-8000-000000000000/2026/10/30/0192f3a4-7c1e-7000-b5c3-1d2e3f4a5b6c.jpg")));
+                "images/7d3f2c1e-0000-4000-8000-000000000000/2026/10/30/0192f3a4-7c1e-7000-b5c3-1d2e3f4a5b6c.jpg",
+                List.of(new ImagePoint(0.412, 0.531), new ImagePoint(0.447, 0.529), new ImagePoint(0.448, 0.548),
+                        new ImagePoint(0.413, 0.551)),
+                4.5, 300L)));
     }
 
     @Test
@@ -47,7 +51,7 @@ class EdgeEventHandlerTest {
 
         verify(deviceLocationService).store(DEVICE, List.of(new NewDeviceLocation(
                 UUID.fromString("0192f3a4-9a11-7d20-9c01-3b5d7f9a1c02"),
-                OffsetDateTime.parse("2026-10-30T09:14:21.000Z"), 52.229676, 21.012229)));
+                OffsetDateTime.parse("2026-10-30T09:14:21.000Z"), 52.229676, 21.012229, 4.5, 13.9, 87.0)));
     }
 
     @Test

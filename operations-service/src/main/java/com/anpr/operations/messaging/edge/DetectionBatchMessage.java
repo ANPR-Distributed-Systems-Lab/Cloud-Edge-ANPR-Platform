@@ -8,17 +8,18 @@ import java.util.UUID;
 
 /**
  * Body of a "detection" edge event: the request of the device, validated by the ingest Lambda
- * (docs/api/ingest-detections.md). Only the fields this service stores are read; the rest is ignored.
+ * (docs/api/ingest-detections.md). Everything is read but frameId: imageKey already names the frame.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 record DetectionBatchMessage(UUID batchId, List<Item> detections) {
 
+    /** corners: four [x, y] pairs, read as they come and turned into ImagePoint by the handler. */
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Item(UUID detectionId, OffsetDateTime detectedAt, String plate, Double ocrConfidence,
-                Double detectorConfidence, String imageKey, Location location) {
+                Double detectorConfidence, String imageKey, List<double[]> corners, Location location) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Location(Double lat, Double lon) {
+    record Location(Double lat, Double lon, Double accuracyM, Long fixAgeMs) {
     }
 }

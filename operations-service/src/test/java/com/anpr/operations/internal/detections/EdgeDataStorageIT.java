@@ -2,6 +2,7 @@ package com.anpr.operations.internal.detections;
 
 import com.anpr.operations.TestcontainersConfiguration;
 import com.anpr.operations.internal.detections.DetectionService.NewDetection;
+import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.devices.DeviceNotPairedException;
 import com.anpr.operations.internal.devices.DevicePairingService;
 import com.anpr.operations.internal.locations.DeviceLocationService.NewDeviceLocation;
@@ -48,6 +49,37 @@ class EdgeDataStorageIT {
     }
 
     @Test
+    void cornersAndGpsQualityOfADetectionAreStored() {
+        UUID device = pairedDevice(UUID.randomUUID());
+        UUID detectionId = UUID.randomUUID();
+
+        detectionService.store(device, List.of(new NewDetection(detectionId, "WA12345", AT, 52.229676, 21.012229,
+                0.94, 0.88, "images/x.jpg", List.of(new ImagePoint(0.412, 0.531), new ImagePoint(0.447, 0.529),
+                        new ImagePoint(0.448, 0.548), new ImagePoint(0.413, 0.551)), 4.5, 300L)));
+
+        String row = jdbc.queryForObject("""
+                SELECT corners::text || ' ' || accuracy_m || ' ' || fix_age_ms
+                FROM detections WHERE detection_id = ?
+                """, String.class, detectionId);
+        assertThat(row).isEqualTo("{0.412,0.531,0.447,0.529,0.448,0.548,0.413,0.551} 4.5 300");
+    }
+
+    @Test
+    void speedHeadingAndAccuracyOfALocationAreStored() {
+        UUID device = pairedDevice(UUID.randomUUID());
+        UUID locationId = UUID.randomUUID();
+
+        deviceLocationService.store(device, List.of(
+                new NewDeviceLocation(locationId, AT, 52.229676, 21.012229, 4.5, 13.9, 87.0)));
+
+        String row = jdbc.queryForObject(
+                "SELECT accuracy_m || ' ' || speed_mps || ' ' || heading_deg FROM device_locations"
+                        + " WHERE location_id = ?",
+                String.class, locationId);
+        assertThat(row).isEqualTo("4.5 13.9 87");
+    }
+
+    @Test
     void theSameBatchTwiceStoresEveryDetectionOnce() {
         UUID device = pairedDevice(UUID.randomUUID());
         List<NewDetection> batch = List.of(detection(UUID.randomUUID()), detection(UUID.randomUUID()));
@@ -71,7 +103,8 @@ class EdgeDataStorageIT {
     void aFailingDetectionRollsBackTheWholeBatch() {
         UUID device = pairedDevice(UUID.randomUUID());
         // A plate longer than the column fails in the database after the first detection was inserted.
-        NewDetection tooLong = new NewDetection(UUID.randomUUID(), "WA123456789", AT, 52.2, 21.0, 0.9, 0.8, "images/x.jpg");
+        NewDetection tooLong = new NewDetection(UUID.randomUUID(), "WA123456789", AT, 52.2, 21.0, 0.9, 0.8,
+                "images/x.jpg", List.of(), null, null);
 
         assertThatThrownBy(() -> detectionService.store(device, List.of(detection(UUID.randomUUID()), tooLong)));
         assertThat(countOf("detections", device)).isZero();
@@ -81,8 +114,8 @@ class EdgeDataStorageIT {
     void theSameLocationsTwiceAreStoredOnce() {
         UUID device = pairedDevice(UUID.randomUUID());
         List<NewDeviceLocation> batch = List.of(
-                new NewDeviceLocation(UUID.randomUUID(), AT, 52.229676, 21.012229),
-                new NewDeviceLocation(UUID.randomUUID(), AT.plusSeconds(1), 52.229681, 21.012431));
+                new NewDeviceLocation(UUID.randomUUID(), AT, 52.229676, 21.012229, null, null, null),
+                new NewDeviceLocation(UUID.randomUUID(), AT.plusSeconds(1), 52.229681, 21.012431, null, null, null));
 
         assertThat(deviceLocationService.store(device, batch)).isEqualTo(2);
         assertThat(deviceLocationService.store(device, batch)).isZero();
@@ -98,7 +131,7 @@ class EdgeDataStorageIT {
 
     private static NewDetection detection(UUID detectionId) {
         return new NewDetection(detectionId, "WA12345", AT, 52.229676, 21.012229, 0.94, 0.88,
-                "images/" + detectionId + ".jpg");
+                "images/" + detectionId + ".jpg", List.of(), null, null);
     }
 
     private int countOf(String table, UUID device) {

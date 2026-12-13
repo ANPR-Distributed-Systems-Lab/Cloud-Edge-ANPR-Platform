@@ -23,7 +23,8 @@ public class DeviceLocationService {
     private final DevicePairingService pairingService;
 
     /** A GPS point as the device reported it, before the owner is known. */
-    public record NewDeviceLocation(UUID locationId, OffsetDateTime recordedAt, double lat, double lon) {
+    public record NewDeviceLocation(UUID locationId, OffsetDateTime recordedAt, double lat, double lon,
+                                    Double accuracyM, Double speedMps, Double headingDeg) {
     }
 
     /** Stores a batch of one device in one transaction. Returns how many points were new, as DetectionService.store. */
@@ -33,7 +34,8 @@ public class DeviceLocationService {
         int inserted = 0;
         for (NewDeviceLocation l : locations) {
             inserted += deviceLocationRepository.insertIfAbsent(DeviceLocation.create(
-                    l.locationId(), ownerId, deviceId, l.recordedAt(), Wgs84.point(l.lat(), l.lon())));
+                    l.locationId(), ownerId, deviceId, l.recordedAt(), Wgs84.point(l.lat(), l.lon()),
+                    l.accuracyM(), l.speedMps(), l.headingDeg()));
         }
         return inserted;
     }

@@ -149,7 +149,8 @@ class RadialAnalysisServiceTest {
     private void givenDetectionsNewestFirst(int count) {
         List<DetectionWithAlert> newestFirst = IntStream.iterate(count, i -> i >= 1, i -> i - 1)
                 .mapToObj(i -> new DetectionWithAlert(Detection.create(UUID.randomUUID(), ACCOUNT, DEVICE, "WA12345",
-                        FROM.plusSeconds(i), Wgs84.point(52.2297, 21.0122), 0.9, 0.8, "images/x.jpg"), null))
+                        FROM.plusSeconds(i), Wgs84.point(52.2297, 21.0122), 0.9, 0.8, "images/x.jpg", List.of(), null,
+                        null), null))
                 .toList();
         when(detectionService.withinRadius(eq(ACCOUNT), anyDouble(), anyDouble(), anyInt(), any(), anyInt()))
                 .thenReturn(newestFirst);
@@ -165,6 +166,11 @@ class RadialAnalysisServiceTest {
 
     private record Point(UUID getDeviceId, Instant getRecordedAt) implements DevicePoint {
         @Override
+        public UUID getLocationId() {
+            return UUID.nameUUIDFromBytes(getRecordedAt.toString().getBytes());
+        }
+
+        @Override
         public double getLat() {
             return 52.2297;
         }
@@ -172,6 +178,21 @@ class RadialAnalysisServiceTest {
         @Override
         public double getLon() {
             return 21.0122;
+        }
+
+        @Override
+        public Double getAccuracyM() {
+            return null;
+        }
+
+        @Override
+        public Double getSpeedMps() {
+            return null;
+        }
+
+        @Override
+        public Double getHeadingDeg() {
+            return null;
         }
     }
 }

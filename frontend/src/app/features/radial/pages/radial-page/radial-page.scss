@@ -1,0 +1,30 @@
+/* The page fills the free height of <main>, and the panel fills the page. */
+:host {
+  --monitor-height: clamp(24rem, 64dvh, 48rem);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  color: var(--app-color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.truncated {
+  margin: 0 0 0.75rem;
+  color: var(--app-color-alert);
+}
+
+.empty {
+  margin: 0;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}

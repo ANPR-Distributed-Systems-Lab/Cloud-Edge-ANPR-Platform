@@ -1,0 +1,238 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  DetectionResponse,
+  provideApi,
+  RadialAnalysisResponse,
+} from '../../../../api/generated/operations';
+import { errorInterceptor } from '../../../../core/error.interceptor';
+import { NotificationService } from '../../../../core/notification.service';
+import { RadialPage } from './radial-page';
+
+const PATH = '/api/v1/detections/radial-analysis';
+
+function detection(plate: string, detectedAt: string): DetectionResponse {
+  return {
+    detectionId: `id-${plate}`,
+    deviceId: 'device-1',
+    plate,
+    detectedAt,
+    position: { lat: 50.2885, lon: 18.6754 },
+    ocrConfidence: 0.9,
+    detectorConfidence: 0.8,
+    alertId: null,
+  };
+}
+
+function resultOf(detections: DetectionResponse[], truncated = false): RadialAnalysisResponse {
+  return {
+    center: { lat: 50.2885, lon: 18.6754 },
+    radiusMeters: 500,
+    detections,
+    tracks: [],
+    truncated,
+  };
+}
+
+describe('RadialPage', () => {
+  let fixture: ComponentFixture<RadialPage>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [RadialPage],
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideApi(''),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(RadialPage);
+    await render();
+    fill('lat', '50.2885');
+    fill('lon', '18.6754');
+    fill('from', '2026-12-06T10:00');
+    fill('to', '2026-12-07T10:00');
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return fixture.nativeElement.textContent;
+  }
+
+  function fill(id: string, value: string): void {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(`#${id}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  async function analyze(): Promise<void> {
+    fixture.nativeElement.querySelector('button[type="submit"]').click();
+    await render();
+  }
+
+  /** The one analysis waiting now; fails if there is none or more than one. */
+  function request(): TestRequest {
+    return http.expectOne((sent) => sent.url === PATH);
+  }
+
+  async function answer(result: RadialAnalysisResponse): Promise<void> {
+    request().flush(result);
+    await render();
+  }
+
+  it('asks for the point, the radius and the time range, with a route that fits the limit', async () => {
+    await analyze();
+
+    const sent = request();
+    // Read from the address itself, as the server does, so a wrongly encoded date would show.
+    const params = new URL(sent.request.urlWithParams, 'http://localhost').searchParams;
+    expect(params.get('lat')).toBe('50.2885');
+    expect(params.get('lon')).toBe('18.6754');
+    expect(params.get('radiusMeters')).toBe('500');
+    // The inputs hold the local time, the API takes UTC.
+    expect(params.get('from')).toBe(new Date('2026-12-06T10:00').toISOString());
+    expect(params.get('to')).toBe(new Date('2026-12-07T10:00').toISOString());
+    // 86 400 s in at most 5000 points.
+    expect(params.get('trackIntervalSeconds')).toBe('18');
+    expect(text()).toContain('Loading');
+  });
+
+  it('looks at the last 24 hours unless another range is given', () => {
+    const fresh = TestBed.createComponent(RadialPage);
+    fresh.detectChanges();
+    const time = (id: string) =>
+      Date.parse((fresh.nativeElement.querySelector(`#${id}`) as HTMLInputElement).value);
+
+    expect(time('to') - time('from')).toBe(24 * 60 * 60 * 1000);
+    expect(Math.abs(Date.now() - time('to'))).toBeLessThan(2 * 60 * 1000);
+  });
+
+  it.each([
+    ['lat', '', 'Enter a number from -90 to 90.'],
+    ['lat', '90.1', 'Enter a number from -90 to 90.'],
+    ['lat', '-90.1', 'Enter a number from -90 to 90.'],
+    ['lon', '', 'Enter a number from -180 to 180.'],
+    ['lon', '180.1', 'Enter a number from -180 to 180.'],
+    ['lon', '-180.1', 'Enter a number from -180 to 180.'],
+    ['radius', '', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '24', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '5001', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '50.5', 'Enter a whole number from 25 to 5000.'],
+    ['from', '', 'Enter a date and time.'],
+    ['to', '', 'Enter a date and time.'],
+    ['to', '2026-12-06T10:00', '"To" must be later than "From".'],
+    ['to', '2026-12-13T10:01', 'The time range can be at most 7 days.'],
+  ])('does not ask when %s is "%s"', async (id, value, message) => {
+    fill(id, value);
+    await analyze();
+
+    http.expectNone((sent) => sent.url === PATH);
+    expect(text()).toContain(message);
+  });
+
+  it('takes a range of exactly 7 days', async () => {
+    fill('to', '2026-12-13T10:00');
+    await analyze();
+
+    expect(request().request.params.get('trackIntervalSeconds')).toBe('121');
+  });
+
+  it('lists the detections with the date, newest first', async () => {
+    await analyze();
+    await answer(
+      resultOf([
+        detection('AAA111', '2026-12-06T12:00:00Z'),
+        detection('BBB222', '2026-12-07T08:00:00Z'),
+      ]),
+    );
+
+    expect(text()).toContain('Detections: 2');
+    const rows = [...fixture.nativeElement.querySelectorAll('tbody tr')].map(
+      (row: Element) => row.textContent!,
+    );
+    expect(rows[0]).toContain('BBB222');
+    expect(rows[0]).toContain('Dec 7, 2026');
+    expect(rows[1]).toContain('AAA111');
+    expect(text()).not.toContain('There are more.');
+  });
+
+  it('opens the details of a detection', async () => {
+    // The test DOM has no showModal().
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+
+    fixture.nativeElement.querySelector('[aria-label="Details of AAA111"]').click();
+    await render();
+
+    expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('AAA111');
+    http.match(() => true);
+  });
+
+  it('says so when nothing was detected there', async () => {
+    await analyze();
+    await answer(resultOf([]));
+
+    expect(text()).toContain('No detections within 500 m of this point');
+  });
+
+  it('tells that only the newest are shown when there are too many', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')], true));
+
+    expect(text()).toContain('There are more.');
+  });
+
+  it('drops the earlier analysis when a new one starts', async () => {
+    await analyze();
+    const first = request();
+
+    fill('radius', '100');
+    await analyze();
+
+    expect(first.cancelled).toBe(true);
+    expect(request().request.params.get('radiusMeters')).toBe('100');
+  });
+
+  it('does not leave the old result on screen when the new analysis fails', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await analyze();
+    request().flush({ code: 'INTERNAL_ERROR' }, { status: 500, statusText: 'x' });
+    await render();
+
+    expect(text()).not.toContain('AAA111');
+  });
+
+  it('shows its own message for an error the interceptor does not show', async () => {
+    await analyze();
+    request().flush({ code: 'VALIDATION_FAILED' }, { status: 400, statusText: 'x' });
+    await render();
+
+    expect(text()).toContain('The analysis could not be done.');
+    expect(text()).not.toContain('Loading');
+  });
+
+  it('leaves a server error to the interceptor', async () => {
+    await analyze();
+    request().flush({ code: 'INTERNAL_ERROR' }, { status: 500, statusText: 'x' });
+    await render();
+
+    expect(TestBed.inject(NotificationService).notice()).not.toBeNull();
+    expect(text()).not.toContain('The analysis could not be done.');
+    expect(text()).not.toContain('Loading');
+  });
+});

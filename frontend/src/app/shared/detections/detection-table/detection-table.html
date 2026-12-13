@@ -12,7 +12,9 @@
       <tbody>
         @for (detection of detections(); track detection.detectionId) {
           <tr [class.wanted]="detection.alertId">
-            <th scope="row">{{ detection.detectedAt | date: 'mediumTime' }}</th>
+            <th scope="row">
+              {{ detection.detectedAt | date: (showDate() ? 'medium' : 'mediumTime') }}
+            </th>
             <td>
               <button
                 type="button"

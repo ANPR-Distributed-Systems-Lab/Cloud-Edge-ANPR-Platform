@@ -43,6 +43,22 @@
           </li>
           <li>
             <a
+              routerLink="/radial"
+              routerLinkActive="active"
+              #radial="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="radial.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Radial analysis
+            </a>
+          </li>
+          <li>
+            <a
               routerLink="/alerts"
               routerLinkActive="active"
               #alerts="routerLinkActive"

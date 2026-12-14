@@ -1,0 +1,245 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { DetectionPage, DetectionResponse, provideApi } from '../../../../api/generated/operations';
+import { errorInterceptor } from '../../../../core/error.interceptor';
+import { NotificationService } from '../../../../core/notification.service';
+import { SearchPage } from './search-page';
+
+const PATH = '/api/v1/detections/search';
+
+function detection(plate: string): DetectionResponse {
+  return {
+    detectionId: `id-${plate}`,
+    deviceId: 'device-1',
+    plate,
+    detectedAt: '2026-12-06T12:00:00Z',
+    position: { lat: 50.2885, lon: 18.6754 },
+    ocrConfidence: 0.9,
+    detectorConfidence: 0.8,
+    alertId: null,
+  };
+}
+
+function pageOf(plates: string[], page = 0, totalPages = 1): DetectionPage {
+  return { items: plates.map(detection), page: { page, size: 50, totalElements: 120, totalPages } };
+}
+
+describe('SearchPage', () => {
+  let fixture: ComponentFixture<SearchPage>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [SearchPage],
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideApi(''),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(SearchPage);
+    await render();
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return fixture.nativeElement.textContent;
+  }
+
+  function fill(id: string, value: string): void {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(`#${id}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function button(name: string): HTMLButtonElement {
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
+    return buttons.find((candidate) => candidate.textContent!.trim() === name)!;
+  }
+
+  async function click(name: string): Promise<void> {
+    button(name).click();
+    await render();
+  }
+
+  /** The one search waiting now; fails if there is none or more than one. */
+  function request(): TestRequest {
+    return http.expectOne((sent) => sent.url === PATH);
+  }
+
+  /** The query as the server reads it, so a wrongly encoded date would show. */
+  function sentParams(sent: TestRequest): Record<string, string> {
+    const address = new URL(sent.request.urlWithParams, 'http://localhost');
+    return Object.fromEntries(address.searchParams);
+  }
+
+  async function answer(result: DetectionPage): Promise<void> {
+    request().flush(result);
+    await render();
+  }
+
+  function plates(): string[] {
+    const cells: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('tbody .plate')];
+    return cells.map((cell) => cell.textContent!.trim());
+  }
+
+  it('asks for the plate in capitals without spaces and the time range, newest first', async () => {
+    fill('plate', ' sg 810aj ');
+    fill('from', '2026-12-06T10:00');
+    fill('to', '2026-12-07T10:00');
+    await click('Search');
+
+    expect(sentParams(request())).toEqual({
+      plate: 'SG810AJ',
+      from: new Date('2026-12-06T10:00').toISOString(),
+      to: new Date('2026-12-07T10:00').toISOString(),
+      page: '0',
+      size: '50',
+      sort: 'DETECTED_AT',
+      direction: 'DESC',
+    });
+  });
+
+  it('leaves empty fields out of the search', async () => {
+    http.expectNone((sent) => sent.url === PATH);
+    fill('plate', '  ');
+    await click('Search');
+
+    expect(Object.keys(sentParams(request()))).toEqual(['page', 'size', 'sort', 'direction']);
+  });
+
+  it.each([
+    ['a wrong plate', () => fill('plate', 'SG-810'), '2 to 10 letters and digits'],
+    [
+      '"To" not after "From"',
+      () => {
+        fill('from', '2026-12-06T10:00');
+        fill('to', '2026-12-06T10:00');
+      },
+      'must be later than',
+    ],
+    [
+      'a date typed only in part',
+      () => {
+        // The browser gives such a field an empty value and marks it as invalid.
+        const field: HTMLInputElement = fixture.nativeElement.querySelector('#from');
+        field.setCustomValidity('incomplete');
+      },
+      'Enter the whole date and time',
+    ],
+  ])('sends nothing for %s and says why', async (_, change, message) => {
+    change();
+    await click('Search');
+
+    http.expectNone((sent) => sent.url === PATH);
+    expect(text()).toContain(message);
+  });
+
+  it('lists the detections with the date and the number of all results', async () => {
+    await click('Search');
+    expect(text()).toContain('Loading');
+    await answer(pageOf(['AAA111', 'BBB222']));
+
+    expect(text()).not.toContain('Loading');
+    expect(text()).toContain('Detections: 120');
+    expect(plates()).toEqual(['AAA111', 'BBB222']);
+    expect(text()).toContain('Dec 6, 2026');
+    expect(button('Next')).toBeUndefined();
+  });
+
+  it('turns the pages of the last search, whatever is typed in the meantime', async () => {
+    fill('plate', 'SG810AJ');
+    await click('Search');
+    await answer(pageOf(['AAA111'], 0, 2));
+    expect(button('Previous').disabled).toBe(true);
+
+    fill('plate', 'OTHER1');
+    await click('Next');
+    const next = request();
+    expect(sentParams(next)).toMatchObject({ plate: 'SG810AJ', page: '1' });
+    next.flush(pageOf(['BBB222'], 1, 2));
+    await render();
+
+    expect(plates()).toEqual(['BBB222']);
+    expect(text()).toContain('Page 2 of 2');
+    expect(button('Next').disabled).toBe(true);
+
+    await click('Search');
+    expect(sentParams(request())).toMatchObject({ plate: 'OTHER1', page: '0' });
+  });
+
+  it('drops the earlier search and its results when a new one starts', async () => {
+    await click('Search');
+    await answer(pageOf(['AAA111']));
+    await click('Search');
+    const slow = request();
+    expect(plates()).toEqual([]);
+
+    await click('Search');
+    expect(slow.cancelled).toBe(true);
+    await answer(pageOf(['BBB222']));
+    expect(plates()).toEqual(['BBB222']);
+  });
+
+  it('says so when nothing matches', async () => {
+    await click('Search');
+    await answer({ items: [], page: { page: 0, size: 50, totalElements: 0, totalPages: 0 } });
+
+    expect(text()).toContain('No detections match this search.');
+  });
+
+  it('asks for the same page again after an error, and tells about the error once', async () => {
+    await click('Search');
+    await answer(pageOf(['AAA111'], 0, 2));
+    await click('Next');
+    request().flush({}, { status: 503, statusText: 'x' });
+    await render();
+
+    expect(TestBed.inject(NotificationService).notice()).not.toBeNull();
+    expect(text()).not.toContain('The search could not be done.');
+    expect(plates()).toEqual([]);
+
+    await click('Try again');
+    expect(sentParams(request())['page']).toBe('1');
+  });
+
+  it('shows its own message for an error the interceptor does not show', async () => {
+    await click('Search');
+    request().flush({ code: 'VALIDATION_FAILED' }, { status: 400, statusText: 'x' });
+    await render();
+
+    expect(text()).toContain('The search could not be done.');
+  });
+
+  it('opens the details of the picked detection and closes them', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    HTMLDialogElement.prototype.close = function () {
+      this.dispatchEvent(new Event('close'));
+    };
+    await click('Search');
+    await answer(pageOf(['AAA111', 'BBB222']));
+    fixture.nativeElement.querySelector('[aria-label="Details of BBB222"]').click();
+    await render();
+
+    const dialog = () => fixture.nativeElement.querySelector('dialog');
+    expect(dialog().querySelector('h2').textContent).toBe('BBB222');
+    // The content of the window is tested with the live feed.
+    http.match((sent) => sent.url.startsWith('/api/v1/detections/'));
+
+    dialog().querySelector('.close').click();
+    await render();
+    expect(dialog()).toBeNull();
+  });
+});

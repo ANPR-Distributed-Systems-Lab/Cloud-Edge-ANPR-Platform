@@ -1,3 +1,4 @@
+import { formatDate } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -13,6 +14,7 @@ import {
 } from '@angular/core';
 import * as L from 'leaflet';
 import { DetectionResponse, DeviceLiveState } from '../../../../api/generated/operations';
+import { APP_LOCALE } from '../../../../core/locale';
 import { createDetectionMap, detectionPin } from '../../../../shared/detections/detection-map';
 
 /** Closest zoom of the first fit, so a short route is not shown at street level. */
@@ -52,7 +54,8 @@ export class LiveFeedMap {
     className: 'vehicle',
     radius: 8,
   }).bindTooltip(
-    () => `Device, last seen ${new Date(this.device()?.lastSeenAt ?? '').toLocaleTimeString()}`,
+    // The dot is on the map only while there is a device.
+    () => `Device, last seen ${formatDate(this.device()!.lastSeenAt, 'mediumTime', APP_LOCALE)}`,
   );
   private readonly pins = L.layerGroup();
   // Pins by detection id: a poll adds only the new ones, so an open popup stays open.

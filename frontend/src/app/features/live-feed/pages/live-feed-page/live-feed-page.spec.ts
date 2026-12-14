@@ -530,6 +530,29 @@ describe('LiveFeedPage', () => {
       expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
     });
 
+    it('writes the time on the map with the 24-hour clock', async () => {
+      const evening = new Date(2026, 11, 14, 20, 55, 56).toISOString();
+      await vi.advanceTimersByTimeAsync(5_000);
+      feedRequest().flush({
+        ...page([{ ...detection('CCC333'), detectedAt: evening }], 'c2'),
+        devices: [{ ...DEVICE, lastSeenAt: evening }],
+      });
+      await render();
+
+      fixture.nativeElement
+        .querySelector('.map path.vehicle')
+        .dispatchEvent(new Event('mouseover', { bubbles: true }));
+      const tooltips = [...fixture.nativeElement.querySelectorAll('.leaflet-tooltip')];
+      expect(tooltips.map((tooltip) => tooltip.textContent)).toContain(
+        'Device, last seen 20:55:56',
+      );
+
+      fixture.nativeElement.querySelector('[aria-label="Show CCC333 on the map"]').click();
+      await render();
+      const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+      expect(popup.querySelector('p').textContent).toBe('14 Dec 2026, 20:55:56');
+    });
+
     it('has no photo link in the popup, as the link of the list expires', async () => {
       fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
       await render();

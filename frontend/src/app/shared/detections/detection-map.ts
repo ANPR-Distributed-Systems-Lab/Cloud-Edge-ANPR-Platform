@@ -1,5 +1,7 @@
+import { formatDate } from '@angular/common';
 import * as L from 'leaflet';
 import { DetectionResponse } from '../../api/generated/operations';
+import { APP_LOCALE } from '../../core/locale';
 
 // A constant until the tile URL is part of the runtime config (public/config.json).
 const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -45,7 +47,7 @@ function popup(
     badge.textContent = 'Wanted';
   }
   const time = content.appendChild(document.createElement('p'));
-  time.textContent = new Date(detection.detectedAt).toLocaleString();
+  time.textContent = formatDate(detection.detectedAt, 'medium', APP_LOCALE);
   const details = content.appendChild(document.createElement('button'));
   details.type = 'button';
   details.className = 'text-link';

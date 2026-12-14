@@ -46,17 +46,7 @@ function popup(
   }
   const time = content.appendChild(document.createElement('p'));
   time.textContent = new Date(detection.detectedAt).toLocaleString();
-  const links = content.appendChild(document.createElement('div'));
-  links.className = 'links';
-  if (detection.imageUrl) {
-    const photo = links.appendChild(document.createElement('a'));
-    photo.className = 'text-link';
-    photo.href = detection.imageUrl;
-    photo.target = '_blank';
-    photo.rel = 'noopener noreferrer';
-    photo.textContent = 'View photo';
-  }
-  const details = links.appendChild(document.createElement('button'));
+  const details = content.appendChild(document.createElement('button'));
   details.type = 'button';
   details.className = 'text-link';
   details.textContent = 'Details';

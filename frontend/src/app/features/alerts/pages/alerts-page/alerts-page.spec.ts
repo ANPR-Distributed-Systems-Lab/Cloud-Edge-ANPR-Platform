@@ -18,6 +18,17 @@ import { AlertsPage } from './alerts-page';
 
 const URL = '/api/v1/alerts';
 
+/** The test DOM has no showModal() and close(), so they do here what the browser does. */
+function stubDialog(): void {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 function alert(plate: string, changes: Partial<AlertResponse> = {}): AlertResponse {
   return {
     alertId: `id-${plate}`,
@@ -602,16 +613,35 @@ describe('AlertsPage', () => {
       expect(button('SG810AJ').getAttribute('aria-expanded')).toBe('true');
     });
 
-    it('shows when and where the plate was seen, with its photo', async () => {
+    it('shows when and where the plate was seen', async () => {
       await open('SG810AJ');
       await answerHistory(historyOf([detection('d1')]));
 
       expect(history()!.textContent).toContain('Dec 6, 2026');
       expect(history()!.textContent).toContain('50.28885');
       expect(history()!.textContent).toContain('18.65544');
-      expect(history()!.querySelector('a')!.getAttribute('href')).toBe(
-        'https://images.example/d1.jpg',
-      );
+    });
+
+    it('opens the details of the detection, and the history stays after closing', async () => {
+      stubDialog();
+      await open('SG810AJ');
+      await answerHistory(historyOf([detection('d1'), detection('d2')]));
+      history()!.querySelectorAll<HTMLButtonElement>('tbody button')[1].click();
+      await render();
+
+      const dialog = () => history()!.querySelector('dialog');
+      expect(dialog()!.open).toBe(true);
+      // The window asks for a fresh photo link, as the one in the list expires.
+      http.expectOne('/api/v1/detections/d2').flush({ ...detection('d2'), imageUrl: '/fresh.jpg' });
+      await render();
+      expect(dialog()!.querySelector('img')!.getAttribute('src')).toBe('/fresh.jpg');
+      // The history of the plate in the window is tested with the live feed.
+      http.match((request) => request.url === HISTORY_URL);
+
+      dialog()!.querySelector<HTMLButtonElement>('.close')!.click();
+      await render();
+      expect(dialog()).toBeNull();
+      expect(history()!.querySelectorAll('[aria-label^="Details from"]').length).toBe(2);
     });
 
     it('closes on the second click', async () => {

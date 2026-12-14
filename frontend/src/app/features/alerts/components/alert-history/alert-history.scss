@@ -24,14 +24,6 @@ th {
   text-transform: uppercase;
 }
 
-/* Large enough to hit (44 px), underlined so it reads as a link. */
-a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--app-color-accent);
-}
-
 .message {
   margin: 0;
   padding: 0.5rem 0;

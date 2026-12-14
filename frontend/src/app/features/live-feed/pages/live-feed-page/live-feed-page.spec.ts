@@ -9,6 +9,7 @@ import {
   AlertResponse,
   DetectionPage,
   DetectionResponse,
+  ImagePoint,
   DeviceLiveState,
   LiveFeedResponse,
   provideApi,
@@ -529,18 +530,8 @@ describe('LiveFeedPage', () => {
       expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
     });
 
-    it('links to the full photo in the popup, next to the details', async () => {
+    it('has no photo link in the popup, as the link of the list expires', async () => {
       fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
-      await render();
-
-      const photoLink = fixture.nativeElement.querySelector('.leaflet-popup-content a');
-      expect(photoLink.textContent).toBe('View photo');
-      expect(photoLink.getAttribute('href')).toBe('/old.jpg');
-      expect(photoLink.target).toBe('_blank');
-    });
-
-    it('has no photo link in the popup of a detection without a photo', async () => {
-      fixture.nativeElement.querySelector('[aria-label="Show AAA111 on the map"]').click();
       await render();
 
       const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
@@ -577,6 +568,63 @@ describe('LiveFeedPage', () => {
       await render();
       expect(photo()!.getAttribute('src')).toBe('/fresh.jpg');
       expect(details()!.textContent).not.toContain('Photo not available yet.');
+    });
+
+    /** Opens a new detection whose plate has these corners, and answers with its photo link. */
+    async function openWithCorners(corners: ImagePoint[] | undefined): Promise<void> {
+      const tracked = { ...detection('CCC333'), corners, imageUrl: '/fresh.jpg' };
+      await vi.advanceTimersByTimeAsync(5_000);
+      feedRequest().flush(page([tracked], 'c2'));
+      await render();
+      await openFromList('CCC333');
+      photoRequest('CCC333').flush(tracked);
+      await render();
+    }
+
+    /** What the browser does when the photo of 1000 x 500 pixels has arrived. */
+    async function photoArrives(): Promise<void> {
+      Object.defineProperty(photo()!, 'naturalWidth', { value: 1000 });
+      Object.defineProperty(photo()!, 'naturalHeight', { value: 500 });
+      photo()!.dispatchEvent(new Event('load'));
+      await render();
+    }
+
+    it('cuts the plate out of the photo and frames it there', async () => {
+      // Tilted: the edges of the box come from different corners.
+      await openWithCorners([
+        { x: 0.4, y: 0.62 },
+        { x: 0.5, y: 0.6 },
+        { x: 0.5, y: 0.66 },
+        { x: 0.4, y: 0.68 },
+      ]);
+      expect(details()!.querySelector('.plate')).toBeNull();
+
+      await photoArrives();
+
+      // 100 pixels wide and 40 high, with a margin of 15 pixels on each side.
+      const plate = details()!.querySelector('.plate')!;
+      const box = plate.getAttribute('viewBox')!.split(' ').map(Number);
+      expect(box.map(Math.round)).toEqual([385, 285, 130, 70]);
+      const image = plate.querySelector('image')!;
+      const attributes = (element: Element, ...names: string[]) =>
+        names.map((name) => element.getAttribute(name));
+      expect(attributes(image, 'href', 'width', 'height')).toEqual(['/fresh.jpg', '1000', '500']);
+
+      const frame = details()!.querySelector('.frame')!;
+      expect(frame.getAttribute('viewBox')).toBe('0 0 1000 500');
+      const rectangle = attributes(frame.querySelector('rect')!, 'x', 'y', 'width', 'height');
+      expect(rectangle.map(Number)).toEqual(box);
+    });
+
+    it.each([
+      ['empty', []],
+      ['missing', undefined],
+    ])('shows only the photo when the corners are %s', async (_, corners) => {
+      await openWithCorners(corners);
+      await photoArrives();
+
+      expect(photo()).not.toBeNull();
+      expect(details()!.querySelector('svg')).toBeNull();
     });
 
     it('says so when the detection has no photo link', async () => {

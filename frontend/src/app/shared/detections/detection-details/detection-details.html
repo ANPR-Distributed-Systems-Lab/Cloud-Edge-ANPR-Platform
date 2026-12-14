@@ -15,11 +15,42 @@
       } @else if (photoUrl(); as url) {
         <a [href]="url" target="_blank" rel="noopener noreferrer">
           <img
+            #photo
             [src]="url"
             [alt]="'Photo of ' + detection().plate + ', opens in full size'"
+            (load)="photoLoaded(photo)"
             (error)="photoFailed.set(true)"
           />
+          @if (plateBox(); as box) {
+            <svg
+              class="frame"
+              aria-hidden="true"
+              [attr.viewBox]="'0 0 ' + photoSize()!.width + ' ' + photoSize()!.height"
+            >
+              <rect
+                [attr.x]="box.x"
+                [attr.y]="box.y"
+                [attr.width]="box.width"
+                [attr.height]="box.height"
+              />
+            </svg>
+          }
         </a>
+        @if (plateBox(); as box) {
+          <!-- The same photo again; the viewBox shows only the part with the plate. -->
+          <svg
+            class="plate"
+            role="img"
+            [attr.aria-label]="'Plate ' + detection().plate + ' cut out of the photo'"
+            [attr.viewBox]="box.x + ' ' + box.y + ' ' + box.width + ' ' + box.height"
+          >
+            <image
+              [attr.href]="url"
+              [attr.width]="photoSize()!.width"
+              [attr.height]="photoSize()!.height"
+            />
+          </svg>
+        }
       } @else {
         <p role="status">Loading the photo…</p>
       }

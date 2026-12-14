@@ -4,6 +4,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -28,6 +29,9 @@ import { QUIET_TRANSIENT_ERRORS } from '../../../core/error.interceptor';
 
 // The window tells about missing data itself, so the interceptor does not say it again.
 const QUIET = { context: new HttpContext().set(QUIET_TRANSIENT_ERRORS, true) };
+
+/** Space left around the plate, as a part of its width. */
+const PLATE_MARGIN = 0.15;
 
 /** How often the plate was detected, over the whole history of the account. */
 interface PlateHistory {
@@ -55,6 +59,27 @@ export class DetectionDetails implements OnInit {
 
   protected readonly photoUrl = signal<string | null>(null);
   protected readonly photoFailed = signal(false);
+  /** Size of the loaded photo in pixels; the corners of the plate are fractions of it. */
+  protected readonly photoSize = signal<{ width: number; height: number } | null>(null);
+  /** The rectangle around the plate in pixels, or null when the corners are not known. */
+  protected readonly plateBox = computed(() => {
+    const size = this.photoSize();
+    const corners = this.detection().corners ?? [];
+    if (size === null || corners.length === 0) {
+      return null;
+    }
+    const xs = corners.map((corner) => corner.x * size.width);
+    const ys = corners.map((corner) => corner.y * size.height);
+    const margin = (Math.max(...xs) - Math.min(...xs)) * PLATE_MARGIN;
+    const x = Math.min(...xs) - margin;
+    const y = Math.min(...ys) - margin;
+    return {
+      x,
+      y,
+      width: Math.max(...xs) + margin - x,
+      height: Math.max(...ys) + margin - y,
+    };
+  });
   protected readonly alert = signal<AlertResponse | null>(null);
   protected readonly history = signal<PlateHistory | null>(null);
   /** The alert or the history could not be loaded; the rest of the window still works. */
@@ -74,6 +99,7 @@ export class DetectionDetails implements OnInit {
   /** The photo link in the list expires after a while, so the window asks for a fresh one. */
   protected loadPhoto(): void {
     this.photoUrl.set(null);
+    this.photoSize.set(null);
     this.photoFailed.set(false);
 
     this.detectionsService
@@ -86,6 +112,10 @@ export class DetectionDetails implements OnInit {
         },
         error: () => this.photoFailed.set(true),
       });
+  }
+
+  protected photoLoaded(photo: HTMLImageElement): void {
+    this.photoSize.set({ width: photo.naturalWidth, height: photo.naturalHeight });
   }
 
   private loadAlert(): void {

@@ -257,6 +257,11 @@
       color: var(--app-color-muted);
     }
 
+    .text-link {
+      display: flex;
+      margin: 0 auto;
+    }
+
     .badge {
       margin-left: 0.5rem;
       padding: 0.1rem 0.4rem;
@@ -266,11 +271,6 @@
       letter-spacing: 0.2em;
       text-transform: uppercase;
     }
-  }
-
-  .links {
-    display: flex;
-    gap: 1.5rem;
   }
 
   .leaflet-popup-close-button {

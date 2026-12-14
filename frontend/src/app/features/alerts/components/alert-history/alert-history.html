@@ -12,7 +12,7 @@
         <tr>
           <th scope="col">Detected</th>
           <th scope="col">Position</th>
-          <th scope="col">Photo</th>
+          <th scope="col">Details</th>
         </tr>
       </thead>
       <tbody>
@@ -24,17 +24,14 @@
               {{ detection.position.lon | number: '1.5-5' }}
             </td>
             <td>
-              @if (detection.imageUrl) {
-                <a
-                  [href]="detection.imageUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  [attr.aria-label]="
-                    'Open the photo from ' + (detection.detectedAt | date: 'medium')
-                  "
-                  >Open</a
-                >
-              }
+              <button
+                type="button"
+                class="text-link"
+                [attr.aria-label]="'Details from ' + (detection.detectedAt | date: 'medium')"
+                (click)="opened.set(detection)"
+              >
+                Details
+              </button>
             </td>
           </tr>
         }
@@ -59,4 +56,8 @@
   }
 } @else {
   <p class="message" role="status">Loading…</p>
+}
+
+@if (opened(); as detection) {
+  <app-detection-details [detection]="detection" (closed)="opened.set(null)" />
 }

@@ -128,7 +128,6 @@ button:hover:not(:disabled) {
 }
 
 /* An action or a link shown as underlined text, where a framed button would be too heavy. */
-a.text-link,
 button.text-link {
   display: inline-flex;
   align-items: center;

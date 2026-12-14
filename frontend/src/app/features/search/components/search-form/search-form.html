@@ -3,6 +3,7 @@
     <label for="plate">Plate</label>
     <input
       id="plate"
+      list="plate-suggestions"
       placeholder="SG810AJ"
       formControlName="plate"
       autocomplete="off"
@@ -11,6 +12,11 @@
       [attr.aria-invalid]="form.controls.plate.touched && form.controls.plate.invalid"
       aria-describedby="plate-error"
     />
+    <datalist id="plate-suggestions">
+      @for (plate of suggestions(); track plate) {
+        <option [value]="plate"></option>
+      }
+    </datalist>
     <p class="error" id="plate-error">
       @if (form.controls.plate.touched && form.controls.plate.invalid) {
         Enter 2 to 10 letters and digits.

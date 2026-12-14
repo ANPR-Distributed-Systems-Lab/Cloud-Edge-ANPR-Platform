@@ -12,6 +12,7 @@ import { NotificationService } from '../../../../core/notification.service';
 import { SearchPage } from './search-page';
 
 const PATH = '/api/v1/detections/search';
+const SUGGESTIONS_PATH = '/api/v1/detections/plate-suggestions';
 
 function detection(plate: string): DetectionResponse {
   return {
@@ -50,6 +51,8 @@ describe('SearchPage', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    // The tests of the search type a plate too and leave its suggestions unanswered.
+    http.match((sent) => sent.url === SUGGESTIONS_PATH);
     http.verify();
   });
 
@@ -102,6 +105,78 @@ describe('SearchPage', () => {
     const cells: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('tbody .plate')];
     return cells.map((cell) => cell.textContent!.trim());
   }
+
+  describe('plate suggestions', () => {
+    // Not all timers: the rendering of Angular waits for real ones.
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    /** Types a text and waits as long as given before the next one. */
+    async function type(text: string, milliseconds = 250): Promise<void> {
+      fill('plate', text);
+      await vi.advanceTimersByTimeAsync(milliseconds);
+    }
+
+    function suggestionRequest(): TestRequest {
+      return http.expectOne((sent) => sent.url === SUGGESTIONS_PATH);
+    }
+
+    async function suggest(...found: string[]): Promise<void> {
+      suggestionRequest().flush({ items: found.map((plate) => ({ plate })) });
+      await render();
+    }
+
+    /** The options the browser offers for the plate field. */
+    function suggestions(): string[] {
+      const field: HTMLInputElement = fixture.nativeElement.querySelector('#plate');
+      return [...field.list!.options].map((option) => option.value);
+    }
+
+    it('asks once, when the typing stops, and offers the plates in the given order', async () => {
+      await type('s', 100);
+      await type('sj', 100);
+      await type('sj z', 249);
+      http.expectNone((sent) => sent.url === SUGGESTIONS_PATH);
+
+      await vi.advanceTimersByTimeAsync(1);
+      const sent = suggestionRequest();
+      expect(sentParams(sent)).toEqual({ q: 'SJZ', limit: '10' });
+      sent.flush({ items: [{ plate: 'SJZ1232' }, { plate: 'SJZ0001' }] });
+      await render();
+      expect(suggestions()).toEqual(['SJZ1232', 'SJZ0001']);
+    });
+
+    it('asks for nothing until two characters are typed, and clears the old plates', async () => {
+      await type('SJ');
+      await suggest('SJZ1232');
+      await type('S');
+      await render();
+
+      http.expectNone((sent) => sent.url === SUGGESTIONS_PATH);
+      expect(suggestions()).toEqual([]);
+    });
+
+    it('cancels the request for the older text', async () => {
+      await type('SJ');
+      const older = suggestionRequest();
+      await type('SG');
+
+      expect(older.cancelled).toBe(true);
+      await suggest('SG1001A');
+      expect(suggestions()).toEqual(['SG1001A']);
+    });
+
+    it('stays quiet after an error, and the next text gets its plates', async () => {
+      await type('SJ');
+      suggestionRequest().flush({}, { status: 503, statusText: 'x' });
+      await render();
+      expect(TestBed.inject(NotificationService).notice()).toBeNull();
+
+      await type('SG');
+      await suggest('SG1001A');
+      expect(suggestions()).toEqual(['SG1001A']);
+    });
+  });
 
   it('asks for the plate in capitals without spaces and the time range, newest first', async () => {
     fill('plate', ' sg 810aj ');

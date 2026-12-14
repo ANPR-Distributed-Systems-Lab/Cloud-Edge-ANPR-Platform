@@ -5,6 +5,24 @@
   flex: 1 1 auto;
 }
 
+/*
+ * Map and list side by side on wide screens, as in the live feed: the list takes the width its
+ * columns need and the map the rest. Both are --monitor-height tall (they read it too).
+ */
+.monitor {
+  --monitor-height: clamp(24rem, 64dvh, 48rem);
+  display: grid;
+  /* Never wider than the page: on narrow screens the list scrolls inside its box. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+@media (min-width: 1200px) {
+  .with-list {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
 h2 {
   margin: 0 0 0.75rem;
   color: var(--app-color-muted);

@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import * as L from 'leaflet';
 import { DetectionPage, DetectionResponse, provideApi } from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
 import { NotificationService } from '../../../../core/notification.service';
@@ -47,7 +48,10 @@ describe('SearchPage', () => {
     await render();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    http.verify();
+  });
 
   async function render(): Promise<void> {
     await fixture.whenStable();
@@ -88,6 +92,10 @@ describe('SearchPage', () => {
   async function answer(result: DetectionPage): Promise<void> {
     request().flush(result);
     await render();
+  }
+
+  function pins(): number {
+    return fixture.nativeElement.querySelectorAll('.map path.pin').length;
   }
 
   function plates(): string[] {
@@ -221,6 +229,47 @@ describe('SearchPage', () => {
     await render();
 
     expect(text()).toContain('The search could not be done.');
+  });
+
+  it('draws a pin for each detection of the page, and only for this page', async () => {
+    await click('Search');
+    await answer(pageOf(['AAA111', 'BBB222', 'CCC333'], 0, 2));
+    expect(pins()).toBe(3);
+
+    await click('Next');
+    await answer(pageOf(['DDD444'], 1, 2));
+    expect(pins()).toBe(1);
+
+    await click('Search');
+    await answer({ items: [], page: { page: 0, size: 50, totalElements: 0, totalPages: 0 } });
+    expect(pins()).toBe(0);
+    expect(fixture.nativeElement.querySelector('.map')).not.toBeNull();
+  });
+
+  it('moves the map so that all pins of the page fit', async () => {
+    const fitBounds = vi.spyOn(L.Map.prototype, 'fitBounds');
+    const south = detection('AAA111');
+    const north = { ...detection('BBB222'), position: { lat: 52.23, lon: 21.01 } };
+    await click('Search');
+    await answer({ ...pageOf([]), items: [south, north] });
+
+    const bounds = fitBounds.mock.lastCall![0] as L.LatLngBounds;
+    expect(bounds.toBBoxString()).toBe('18.6754,50.2885,21.01,52.23');
+  });
+
+  it('opens the pin of a plate picked in the list, and its details from there', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    await click('Search');
+    await answer(pageOf(['AAA111', 'BBB222']));
+    fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
+    await render();
+    const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+    expect(popup.querySelector('strong').textContent).toBe('BBB222');
+
+    popup.querySelector('button').click();
+    await render();
+    expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('BBB222');
+    http.match((sent) => sent.url.startsWith('/api/v1/detections/'));
   });
 
   it('opens the details of the picked detection and closes them', async () => {

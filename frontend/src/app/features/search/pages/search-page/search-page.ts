@@ -14,13 +14,14 @@ import { NotificationService } from '../../../../core/notification.service';
 import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
 import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
 import { SearchForm, SearchQuery } from '../../components/search-form/search-form';
+import { SearchMap } from '../../components/search-map/search-map';
 
 const PAGE_SIZE = 50;
 
 /** View 1: where and when a plate was detected, newest first (GET /detections/search). */
 @Component({
   selector: 'app-search-page',
-  imports: [DetectionDetails, DetectionTable, SearchForm],
+  imports: [DetectionDetails, DetectionTable, SearchForm, SearchMap],
   templateUrl: './search-page.html',
   styleUrl: './search-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +38,8 @@ export class SearchPage {
   protected readonly pageNumber = signal(0);
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  // Never equal, so picking the same plate again still moves the map back to it.
+  protected readonly selected = signal<DetectionResponse | null>(null, { equal: () => false });
   /** The detection whose details window is open. */
   protected readonly opened = signal<DetectionResponse | null>(null);
 

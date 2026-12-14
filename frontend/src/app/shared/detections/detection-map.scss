@@ -216,6 +216,11 @@
       color: var(--app-color-muted);
     }
 
+    .text-link {
+      display: flex;
+      margin: 0 auto;
+    }
+
     .badge {
       margin-left: 0.5rem;
       padding: 0.1rem 0.4rem;

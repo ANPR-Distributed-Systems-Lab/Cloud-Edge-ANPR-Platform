@@ -45,12 +45,17 @@ function eastBy(metres: number): { lat: number; lon: number } {
   };
 }
 
+/** A time in the browser's own zone, so the shown times are the same on any machine and in CI. */
+function local(day: number, hour: number, minute: number): string {
+  return new Date(2026, 11, day, hour, minute).toISOString();
+}
+
 const TRACK: DeviceTrack = {
   deviceId: 'device-1',
   thinned: false,
   segments: [
     {
-      points: [point('point-1', '2026-12-06T11:59:00Z'), point('point-2', '2026-12-06T12:00:00Z')],
+      points: [point('point-1', local(6, 12, 59)), point('point-2', local(6, 13, 0))],
     },
   ],
 };
@@ -490,12 +495,9 @@ describe('RadialPage', () => {
             ...TRACK.segments,
             // Over midnight: the end has its own date.
             {
-              points: [
-                point('point-3', '2026-12-06T22:50:00Z'),
-                point('point-4', '2026-12-06T23:20:00Z'),
-              ],
+              points: [point('point-3', local(6, 23, 50)), point('point-4', local(7, 0, 20))],
             },
-            { points: [point('point-5', '2026-12-07T08:00:00Z')] },
+            { points: [point('point-5', local(7, 9, 0))] },
           ],
         },
       ],

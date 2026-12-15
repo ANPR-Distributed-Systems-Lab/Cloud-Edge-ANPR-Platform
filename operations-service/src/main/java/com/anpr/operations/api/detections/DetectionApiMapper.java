@@ -14,6 +14,7 @@ import com.anpr.operations.shared.storage.ImageUrlSigner;
 import org.locationtech.jts.geom.Point;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.Named;
 import org.mapstruct.ReportingPolicy;
 import org.springframework.data.domain.Page;
 
@@ -21,6 +22,8 @@ import java.util.List;
 
 @Mapper(componentModel = "spring", uses = ImageUrlSigner.class, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface DetectionApiMapper {
+    String WITHOUT_IMAGE_URL = "withoutImageUrl";
+
     @Mapping(target = "imageUrl", source = "imageKey", qualifiedByName = "imageUrl")
     @Mapping(target = "alertId", ignore = true)
     @Mapping(target = "corners", expression = "java(toImagePoints(detection.cornerPoints()))")
@@ -31,6 +34,18 @@ public interface DetectionApiMapper {
 
     default DetectionResponse toResponseWithAlert(DetectionWithAlert found) {
         return toResponse(found.detection()).alertId(found.alertId());
+    }
+
+    /** View 2 maps up to 5000 detections, and the details window signs a fresh URL for the one it opens. */
+    @Named(WITHOUT_IMAGE_URL)
+    @Mapping(target = "imageUrl", ignore = true)
+    @Mapping(target = "alertId", ignore = true)
+    @Mapping(target = "corners", expression = "java(toImagePoints(detection.cornerPoints()))")
+    DetectionResponse toResponseWithoutImageUrl(Detection detection);
+
+    @Named(WITHOUT_IMAGE_URL)
+    default DetectionResponse toResponseWithAlertWithoutImageUrl(DetectionWithAlert found) {
+        return toResponseWithoutImageUrl(found.detection()).alertId(found.alertId());
     }
 
     default DetectionPage toPage(Page<DetectionWithAlert> page){

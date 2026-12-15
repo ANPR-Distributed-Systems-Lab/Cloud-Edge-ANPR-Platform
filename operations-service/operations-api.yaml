@@ -94,6 +94,8 @@ paths:
         Not paginated - the map needs all points at once. Bounded instead (D10): a time range of at most 7 days,
         otherwise 400 VALIDATION_FAILED with fields[] naming "to" (code RANGE); at most 5000 detections (the most
         recent, truncated flag) and about 10000 points per route (thinned evenly over the range, thinned flag).
+        Detections come with imageUrl null: there can be 5000 of them, and the details window gets a fresh one from
+        GET /api/v1/detections/{detectionId}.
         A "to" that is not after "from" returns 400 INVALID_TIME_RANGE.
       parameters:
         - name: lat
@@ -109,7 +111,7 @@ paths:
         - name: radiusMeters
           in: query
           required: true
-          schema: { type: integer, minimum: 25, maximum: 5000 }
+          schema: { type: integer, minimum: 25, maximum: 50000 }
         - $ref: '#/components/parameters/FromRequired'
         - $ref: '#/components/parameters/ToRequired'
       responses:
@@ -504,7 +506,8 @@ components:
         imageUrl:
           type: string
           format: uri
-          description: Short-lived presigned S3 GET URL of the photo; every detection has one (D4 - the diagram returns the S3 key)
+          nullable: true
+          description: Short-lived presigned S3 GET URL of the photo (D4 - the diagram returns the S3 key). Every detection has one, but View 2 (radial analysis) returns null
         alertId:
           type: string
           format: uuid

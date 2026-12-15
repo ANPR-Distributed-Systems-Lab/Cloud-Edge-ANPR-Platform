@@ -13,7 +13,7 @@ import org.mapstruct.ReportingPolicy;
 
 /**
  * Detections go through DetectionApiMapper and route points through LiveFeedApiMapper, so View 2 carries the same
- * photo URL, alert and point shape as Views 1 and 3.
+ * alert and point shape as Views 1 and 3. Detections come without the photo URL (contract).
  */
 @Mapper(componentModel = "spring", uses = {DetectionApiMapper.class, LiveFeedApiMapper.class},
         imports = GeoPoint.class, unmappedTargetPolicy = ReportingPolicy.ERROR)
@@ -21,6 +21,7 @@ public interface RadialAnalysisApiMapper {
 
     @Mapping(target = "center", expression = "java(new GeoPoint(analysis.centerLat(), analysis.centerLon()))")
     @Mapping(target = "tracks", source = "routes")
+    @Mapping(target = "detections", qualifiedByName = DetectionApiMapper.WITHOUT_IMAGE_URL)
     RadialAnalysisResponse toResponse(RadialAnalysis analysis);
 
     DeviceTrack toTrack(DeviceRoute route);

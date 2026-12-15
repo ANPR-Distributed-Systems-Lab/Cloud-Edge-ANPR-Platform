@@ -23,7 +23,6 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -40,8 +39,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -73,7 +71,7 @@ class RadialAnalysisIT {
     @Autowired private DevicePairingService pairingService;
     @Autowired private DetectionService detectionService;
     @Autowired private DeviceLocationService locationService;
-    // Real signatures change every second; the contract test needs a stable URL. ImageUrlSignerTest covers signing.
+    // View 2 must sign no photo URL at all: the contract test checks that none is called.
     @MockitoBean private ImageUrlSigner imageUrlSigner;
 
     @Test
@@ -278,6 +276,12 @@ class RadialAnalysisIT {
     }
 
     @Test
+    void aRadiusOfFiftyKilometresIsAccepted() throws Exception {
+        mockMvc.perform(radialAnalysis(UUID.randomUUID(), "radiusMeters", "50000"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void exactlySevenDaysIsAccepted() throws Exception {
         mockMvc.perform(radialAnalysis(UUID.randomUUID(), "to", FROM.plusDays(7).toString()))
                 .andExpect(status().isOk());
@@ -305,7 +309,7 @@ class RadialAnalysisIT {
     @ParameterizedTest
     @CsvSource({
             "radiusMeters, 24",
-            "radiusMeters, 5001",
+            "radiusMeters, 50001",
             "lat, 90.1",
             "lon, -180.1",
             "from, yesterday"})
@@ -326,7 +330,6 @@ class RadialAnalysisIT {
 
     @Test
     void responseHasTheShapeOfTheContract() throws Exception {
-        when(imageUrlSigner.urlOf(anyString())).thenAnswer(call -> URI.create("https://images.test/" + call.getArgument(0)));
         UUID account = UUID.fromString("5e1c0000-0000-4000-8000-000000000021");
         UUID device = UUID.fromString("5e1c0000-0000-4000-8000-000000000022");
         pairingService.pair(device, account, 1);
@@ -343,6 +346,7 @@ class RadialAnalysisIT {
         mockMvc.perform(radialAnalysis(account))
                 .andExpect(status().isOk())
                 .andExpect(content().json(resource("detections/radial-analysis-response.json"), JsonCompareMode.STRICT));
+        verifyNoInteractions(imageUrlSigner);
     }
 
     /**

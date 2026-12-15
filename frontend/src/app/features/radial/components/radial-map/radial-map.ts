@@ -12,17 +12,38 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
+import { formatDate } from '@angular/common';
 import * as L from 'leaflet';
 import {
   DetectionResponse,
   GeoPoint,
   RadialAnalysisResponse,
+  TrackSegment,
 } from '../../../../api/generated/operations';
+import { APP_LOCALE } from '../../../../core/locale';
 import { createDetectionMap, detectionPin } from '../../../../shared/detections/detection-map';
 import { RadialArea } from '../radial-form/radial-form';
 
 /** Closest zoom when a detection is picked in the list. */
 const PIN_ZOOM = 16;
+
+/** Passes take these colours in turn: .route-0 to .route-4 in detection-map.scss. */
+export const ROUTE_COLORS = 5;
+
+const DAY_AND_TIME = 'd MMM y, HH:mm';
+
+/** When the device passed: "6 Dec 2026, 15:02 – 15:41", with the end date only on another day. */
+export function passTime(segment: TrackSegment): string {
+  const start = segment.points[0].recordedAt;
+  const end = segment.points[segment.points.length - 1].recordedAt;
+  const from = formatDate(start, DAY_AND_TIME, APP_LOCALE);
+  if (end === start) {
+    return from;
+  }
+  const sameDay =
+    formatDate(start, 'y-MM-dd', APP_LOCALE) === formatDate(end, 'y-MM-dd', APP_LOCALE);
+  return `${from} – ${formatDate(end, sameDay ? 'HH:mm' : DAY_AND_TIME, APP_LOCALE)}`;
+}
 
 /** Five decimals of a degree: about a metre. */
 function round(degrees: number): number {
@@ -105,20 +126,23 @@ export class RadialMap {
     if (result === null) {
       return;
     }
-    // Usually one route; more when the device was replaced within the time range.
+    // Counted over all devices (more than one after a replacement), as the list under the map.
+    let pass = 0;
     for (const track of result.tracks) {
       // One line per pass through the circle, so that two passes are not joined across the map.
       for (const segment of track.segments) {
+        const color = `route-${pass++ % ROUTE_COLORS}`;
         const points = segment.points.map((point): L.LatLngTuple => [
           point.position.lat,
           point.position.lon,
         ]);
         // A pass with a single point has no line, so it is drawn as a dot to stay visible.
-        this.drawing.addLayer(
+        const layer =
           points.length > 1
-            ? L.polyline(points, { className: 'route', interactive: false })
-            : L.circleMarker(points[0], { className: 'route-dot', radius: 3, interactive: false }),
-        );
+            ? L.polyline(points, { className: `route ${color}` })
+            : L.circleMarker(points[0], { className: `route-dot ${color}`, radius: 3 });
+        // A click on the line still reaches the map and chooses the point.
+        this.drawing.addLayer(layer.bindTooltip(passTime(segment), { sticky: true }));
       }
     }
     for (const detection of result.detections) {

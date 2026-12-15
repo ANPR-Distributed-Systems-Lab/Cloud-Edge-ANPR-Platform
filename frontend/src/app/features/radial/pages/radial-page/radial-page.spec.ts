@@ -274,6 +274,8 @@ describe('RadialPage', () => {
     expect(drawn('area')).toBe(1);
     expect(drawn('route')).toBe(2);
     expect(drawn('route-dot')).toBe(1);
+    // Each pass in its own colour, the dot too.
+    expect([drawn('route-0'), drawn('route-1'), drawn('route-2')]).toEqual([1, 1, 1]);
     expect(text()).not.toContain('The route is simplified');
     expect(drawn('pin')).toBe(2);
     expect(drawn('wanted')).toBe(1);
@@ -399,6 +401,74 @@ describe('RadialPage', () => {
 
     expect(text()).toContain('The device did not pass through this area in this time range.');
     expect(drawn('area')).toBe(1);
+    expect(fixture.nativeElement.querySelector('.passes')).toBeNull();
+  });
+
+  it('takes the colours in turn over the passes of all devices', async () => {
+    const passes = (count: number, device: string) => ({
+      deviceId: device,
+      thinned: false,
+      segments: Array.from({ length: count }, (_, i) => ({
+        points: [
+          point(`${device}-${i}-a`, '2026-12-06T12:00:00Z'),
+          point(`${device}-${i}-b`, '2026-12-06T12:01:00Z'),
+        ],
+      })),
+    });
+    await analyze();
+    await answer({ ...resultOf([]), tracks: [passes(4, 'replaced'), passes(2, 'device-1')] });
+
+    // Five colours: the second device goes on with the fifth, and its second pass starts again.
+    expect(drawn('route-4')).toBe(1);
+    expect(drawn('route-0')).toBe(2);
+  });
+
+  it('shows the times of a pass over its line', async () => {
+    await analyze();
+    await answer(resultOf([]));
+
+    fixture.nativeElement
+      .querySelector('.map path.route')
+      .dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: 10, clientY: 10 }));
+
+    const tooltips = [...fixture.nativeElement.querySelectorAll('.leaflet-tooltip')];
+    expect(tooltips.map((tooltip) => tooltip.textContent)).toContain('6 Dec 2026, 12:59 – 13:00');
+  });
+
+  it('lists the passes with their times, also for those who cannot point at the map', async () => {
+    await analyze();
+    await answer({
+      ...resultOf([]),
+      tracks: [
+        {
+          ...TRACK,
+          segments: [
+            ...TRACK.segments,
+            // Over midnight: the end has its own date.
+            {
+              points: [
+                point('point-3', '2026-12-06T22:50:00Z'),
+                point('point-4', '2026-12-06T23:20:00Z'),
+              ],
+            },
+            { points: [point('point-5', '2026-12-07T08:00:00Z')] },
+          ],
+        },
+      ],
+    });
+
+    const list: HTMLElement = fixture.nativeElement.querySelector('.passes');
+    expect(list.querySelector('summary')!.textContent).toBe('Passes through the area: 3');
+    expect([...list.querySelectorAll('li')].map((item) => item.textContent!.trim())).toEqual([
+      '6 Dec 2026, 12:59 – 13:00',
+      '6 Dec 2026, 23:50 – 7 Dec 2026, 00:20',
+      '7 Dec 2026, 09:00',
+    ]);
+    expect(
+      [...list.querySelectorAll('.swatch')].map((swatch) =>
+        swatch.classList.value.split(' ').sort().join(' '),
+      ),
+    ).toEqual(['route-0 swatch', 'route-1 swatch', 'route-2 swatch']);
   });
 
   it('says when the route is simplified', async () => {

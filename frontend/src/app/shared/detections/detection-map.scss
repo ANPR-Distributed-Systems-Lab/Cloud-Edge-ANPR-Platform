@@ -172,6 +172,20 @@
     fill: none;
   }
 
+  /* View 2: each pass of the route has its own colour, after .route so that it wins. */
+  @for $i from 0 through 4 {
+    .route-#{$i} {
+      stroke: var(--app-color-route-#{$i + 1});
+      stroke-width: 3;
+      stroke-opacity: 0.9;
+    }
+
+    // Only the dot is filled: a filled line would paint the area inside its bend.
+    .route-dot.route-#{$i} {
+      fill: var(--app-color-route-#{$i + 1});
+    }
+  }
+
   /* The analyzed circle of View 2. */
   .area {
     stroke: var(--app-color-radar);

@@ -38,6 +38,35 @@ h2 {
   color: var(--app-color-alert);
 }
 
+.passes {
+  margin-top: 0.75rem;
+  color: var(--app-color-muted);
+
+  summary {
+    padding: 0.75rem 0;
+    cursor: pointer;
+  }
+
+  ol {
+    margin: 0;
+    padding-left: 1.5rem;
+  }
+}
+
+.swatch {
+  display: inline-block;
+  width: 18px;
+  margin-right: 0.5rem;
+  border-top: 3px solid;
+  vertical-align: middle;
+}
+
+@for $i from 0 through 4 {
+  .swatch.route-#{$i} {
+    border-color: var(--app-color-route-#{$i + 1});
+  }
+}
+
 .thinned {
   margin: 0 0 0.75rem;
   color: var(--app-color-muted);

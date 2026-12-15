@@ -3,8 +3,10 @@ package com.anpr.operations.api.detections;
 import com.anpr.operations.api.generated.model.DeviceTrack;
 import com.anpr.operations.api.generated.model.GeoPoint;
 import com.anpr.operations.api.generated.model.RadialAnalysisResponse;
+import com.anpr.operations.api.generated.model.TrackSegment;
 import com.anpr.operations.internal.radial.model.DeviceRoute;
 import com.anpr.operations.internal.radial.model.RadialAnalysis;
+import com.anpr.operations.internal.radial.model.RouteSegment;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -22,4 +24,6 @@ public interface RadialAnalysisApiMapper {
     RadialAnalysisResponse toResponse(RadialAnalysis analysis);
 
     DeviceTrack toTrack(DeviceRoute route);
+
+    TrackSegment toSegment(RouteSegment segment);
 }

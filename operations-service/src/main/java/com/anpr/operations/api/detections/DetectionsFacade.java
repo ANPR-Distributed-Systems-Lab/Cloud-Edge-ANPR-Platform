@@ -56,9 +56,8 @@ public class DetectionsFacade {
 
     /** View 2. */
     public ResponseEntity<RadialAnalysisResponse> radialAnalysis(double lat, double lon, int radiusMeters,
-                                                                 OffsetDateTime from, OffsetDateTime to,
-                                                                 int trackIntervalSeconds) {
-        RadialQuery query = new RadialQuery(lat, lon, radiusMeters, new TimeRange(from, to), trackIntervalSeconds);
+                                                                 OffsetDateTime from, OffsetDateTime to) {
+        RadialQuery query = new RadialQuery(lat, lon, radiusMeters, new TimeRange(from, to));
         return ResponseEntity.ok(radialMapper.toResponse(radialAnalysisService.analyze(query)));
     }
 

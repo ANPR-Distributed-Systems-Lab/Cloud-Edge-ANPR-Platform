@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ANPR Operations API (Alerts-And-Views-Service)
-  version: 0.5.0
+  version: 0.6.0
   description: |
     Microservice 2 (Alerts-And-Views-Service) - Views 1, 2, 3, 6, alert management and the alert list for edge devices.
     Functional source of truth: docs/views-specification.md. Deviations from the architecture diagram are listed there
@@ -90,11 +90,10 @@ paths:
       summary: View 2 - Detections within a radius of a point, plus the device route
       description: |
         View 2. Detections within radiusMeters of the given point in the time range,
-        overlaid on the route of the edge device in the same time range.
+        overlaid on the route of the edge device in the same circle and time range.
         Not paginated - the map needs all points at once. Bounded instead (D10): a time range of at most 7 days,
-        otherwise 400 VALIDATION_FAILED with fields[] naming "to" (code RANGE); at most 5000 detections and at most 5000 points per route, each with its own
-        truncated flag. The density of the route is chosen by the client with trackIntervalSeconds: to get a whole
-        range within the limit, use at least (range in seconds) / 5000, e.g. 121 for 7 days.
+        otherwise 400 VALIDATION_FAILED with fields[] naming "to" (code RANGE); at most 5000 detections (the most
+        recent, truncated flag) and about 10000 points per route (thinned evenly over the range, thinned flag).
         A "to" that is not after "from" returns 400 INVALID_TIME_RANGE.
       parameters:
         - name: lat
@@ -113,13 +112,6 @@ paths:
           schema: { type: integer, minimum: 25, maximum: 5000 }
         - $ref: '#/components/parameters/FromRequired'
         - $ref: '#/components/parameters/ToRequired'
-        - name: trackIntervalSeconds
-          in: query
-          description: |
-            Minimal time between route points: the time range is split into windows of this length, starting at from,
-            and the route has at most one point per window, the first one recorded in it. 1 returns every point (the
-            device records at most one per second).
-          schema: { type: integer, minimum: 1, maximum: 180, default: 1 }
       responses:
         '200':
           description: OK
@@ -585,18 +577,34 @@ components:
 
     DeviceTrack:
       type: object
-      description: Route of one device, points ordered by recordedAt ascending (D9 - deviceId is an addition)
-      required: [deviceId, points, truncated]
+      description: |
+        Route of one device inside the circle, widened by 100 m so that a fast pass through a small circle still has
+        points on both sides of it (D9 - deviceId is an addition). Split into segments, oldest first: a new segment
+        starts after more than 60 seconds without a point inside, so separate passes are not joined by a line
+        across the map. This assumes the device records a point more often than every 60 seconds.
+      required: [deviceId, segments, thinned]
       properties:
         deviceId: { type: string, format: uuid }
+        segments:
+          type: array
+          description: |
+            At most 10000 points in all, plus the first point of each segment, which is always kept so that no pass
+            disappears. Above the limit the points are thinned evenly over the whole time range.
+          items: { $ref: '#/components/schemas/TrackSegment' }
+        thinned:
+          type: boolean
+          description: True when more than 10000 points were recorded and only some of them are returned
+
+    TrackSegment:
+      type: object
+      description: One pass of the device through the circle, a line on the map
+      required: [points]
+      properties:
         points:
           type: array
-          maxItems: 5000
-          description: At most one point per trackIntervalSeconds. When more than 5000 remain, the 5000 most recent.
+          minItems: 1
+          description: Ordered by recordedAt ascending. A single point when the device recorded only one in the pass
           items: { $ref: '#/components/schemas/TrackPoint' }
-        truncated:
-          type: boolean
-          description: True when more than 5000 points remained - raise trackIntervalSeconds or narrow the time range
 
     RadialAnalysisResponse:
       type: object
@@ -612,7 +620,7 @@ components:
           items: { $ref: '#/components/schemas/DetectionResponse' }
         tracks:
           type: array
-          description: Device routes for the whole time range, not clipped to the radius. One element per device that recorded positions in the account within the time range (more than one after a device was replaced).
+          description: Device routes inside the circle in the time range. One element per device that recorded positions there in the account (more than one after a device was replaced); empty when none did.
           items: { $ref: '#/components/schemas/DeviceTrack' }
         truncated:
           type: boolean

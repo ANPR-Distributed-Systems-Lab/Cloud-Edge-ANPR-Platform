@@ -5,6 +5,7 @@ import com.anpr.operations.internal.detections.model.Detection;
 import com.anpr.operations.internal.detections.model.DetectionWithAlert;
 import com.anpr.operations.internal.locations.DeviceLocationService;
 import com.anpr.operations.internal.locations.repository.DevicePoint;
+import com.anpr.operations.internal.locations.repository.LocationPoint;
 import com.anpr.operations.internal.radial.model.DeviceRoute;
 import com.anpr.operations.internal.radial.model.RadialAnalysis;
 import com.anpr.operations.internal.radial.model.RadialQuery;
@@ -26,7 +27,6 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,7 +45,7 @@ class RadialAnalysisServiceTest {
     private static final UUID DEVICE = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final UUID REPLACED_DEVICE = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final OffsetDateTime FROM = OffsetDateTime.of(2026, 10, 30, 0, 0, 0, 0, ZoneOffset.UTC);
-    private static final int LIMIT = RadialAnalysisService.MAX_ITEMS;
+    private static final int LIMIT = RadialAnalysisService.MAX_DETECTIONS;
 
     @Mock private DetectionService detectionService;
     @Mock private DeviceLocationService locationService;
@@ -64,7 +64,7 @@ class RadialAnalysisServiceTest {
     }
 
     @Test
-    void bothQueriesUseTheCallerAccountAndAskForOneRowMoreThanTheLimit() {
+    void bothQueriesUseTheCallerAccountAndTheRouteIsReadFromAWiderCircle() {
         when(currentAccount.id()).thenReturn(ACCOUNT);
         RadialQuery query = query(FROM.plusDays(7));
 
@@ -72,7 +72,9 @@ class RadialAnalysisServiceTest {
 
         verify(detectionService).withinRadius(ACCOUNT, query.lat(), query.lon(), query.radiusMeters(),
                 query.period(), LIMIT + 1);
-        verify(locationService).tracks(ACCOUNT, query.period(), query.trackIntervalSeconds(), LIMIT + 1);
+        verify(locationService).tracks(ACCOUNT, query.lat(), query.lon(),
+                query.radiusMeters() + RadialAnalysisService.ROUTE_MARGIN_METERS, query.period(),
+                RadialAnalysisService.SEGMENT_GAP, RadialAnalysisService.MAX_ROUTE_POINTS);
     }
 
     @Test
@@ -110,30 +112,35 @@ class RadialAnalysisServiceTest {
 
     @Test
     void everyDeviceGetsItsOwnRouteInTheOrderOfTheQuery() {
-        when(locationService.tracks(any(), any(), anyInt(), anyInt())).thenReturn(List.of(
-                point(REPLACED_DEVICE, 1), point(REPLACED_DEVICE, 2), point(DEVICE, 3)));
+        givenRoutePoints(point(REPLACED_DEVICE, 1, 1, false), point(REPLACED_DEVICE, 2, 1, false),
+                point(DEVICE, 3, 1, false));
 
         RadialAnalysis analysis = analyze();
 
         assertThat(analysis.routes()).extracting(DeviceRoute::deviceId).containsExactly(REPLACED_DEVICE, DEVICE);
-        assertThat(analysis.routes().getFirst().points()).hasSize(2);
-        assertThat(analysis.routes()).noneMatch(DeviceRoute::truncated);
+        assertThat(analysis.routes().getFirst().segments().getFirst().points()).hasSize(2);
     }
 
     @Test
-    void aRouteAboveTheLimitDropsItsOldestPointAndOnlyThatRouteIsTruncated() {
-        List<DevicePoint> full = IntStream.rangeClosed(1, LIMIT + 1).mapToObj(i -> point(DEVICE, i)).toList();
-        when(locationService.tracks(any(), any(), anyInt(), anyInt()))
-                .thenReturn(concat(List.of(point(REPLACED_DEVICE, 0)), full));
+    void pointsAreGroupedIntoTheSegmentsNumberedByTheQueryInTheirOrder() {
+        givenRoutePoints(point(DEVICE, 1, 1, false), point(DEVICE, 2, 1, false), point(DEVICE, 100, 2, false),
+                point(DEVICE, 200, 3, false), point(DEVICE, 201, 3, false));
 
         RadialAnalysis analysis = analyze();
 
-        DeviceRoute replaced = analysis.routes().get(0);
-        DeviceRoute current = analysis.routes().get(1);
-        assertThat(replaced.truncated()).isFalse();
-        assertThat(current.truncated()).isTrue();
-        assertThat(current.points()).hasSize(LIMIT);
-        assertThat(current.points().getFirst().getRecordedAt()).isEqualTo(FROM.plusSeconds(2).toInstant());
+        assertThat(analysis.routes().getFirst().segments())
+                .extracting(segment -> segment.points().stream().map(LocationPoint::getRecordedAt).toList())
+                .containsExactly(List.of(at(1), at(2)), List.of(at(100)), List.of(at(200), at(201)));
+    }
+
+    @Test
+    void eachRouteIsMarkedThinnedOnlyWhenItsOwnPointsWere() {
+        givenRoutePoints(point(REPLACED_DEVICE, 1, 1, false), point(DEVICE, 2, 1, true));
+
+        RadialAnalysis analysis = analyze();
+
+        assertThat(analysis.routes()).extracting(DeviceRoute::deviceId, DeviceRoute::thinned)
+                .containsExactly(tuple(REPLACED_DEVICE, false), tuple(DEVICE, true));
     }
 
     private RadialAnalysis analyze() {
@@ -142,7 +149,7 @@ class RadialAnalysisServiceTest {
     }
 
     private static RadialQuery query(OffsetDateTime to) {
-        return new RadialQuery(52.2297, 21.0122, 500, new TimeRange(FROM, to), 1);
+        return new RadialQuery(52.2297, 21.0122, 500, new TimeRange(FROM, to));
     }
 
     /** As the repository returns them: newest first, detected at FROM + count seconds down to FROM + 1 second. */
@@ -156,15 +163,21 @@ class RadialAnalysisServiceTest {
                 .thenReturn(newestFirst);
     }
 
-    private static DevicePoint point(UUID deviceId, int second) {
-        return new Point(deviceId, FROM.plusSeconds(second).toInstant());
+    private void givenRoutePoints(DevicePoint... points) {
+        when(locationService.tracks(any(), anyDouble(), anyDouble(), anyInt(), any(), any(), anyInt()))
+                .thenReturn(List.of(points));
     }
 
-    private static List<DevicePoint> concat(List<DevicePoint> first, List<DevicePoint> second) {
-        return Stream.concat(first.stream(), second.stream()).toList();
+    private static DevicePoint point(UUID deviceId, int second, long segment, boolean thinned) {
+        return new Point(deviceId, at(second), segment, thinned);
     }
 
-    private record Point(UUID getDeviceId, Instant getRecordedAt) implements DevicePoint {
+    private static Instant at(int second) {
+        return FROM.plusSeconds(second).toInstant();
+    }
+
+    private record Point(UUID getDeviceId, Instant getRecordedAt, long getSegment, boolean getThinned)
+            implements DevicePoint {
         @Override
         public UUID getLocationId() {
             return UUID.nameUUIDFromBytes(getRecordedAt.toString().getBytes());

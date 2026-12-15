@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -52,10 +53,14 @@ public class DeviceLocationService {
         return deviceLocationRepository.findLatest(accountId, deviceId);
     }
 
-    /** View 2: thinned routes of every device of the account in the range, oldest point first per device. */
+    /**
+     * View 2: routes of every device of the account inside the circle in the range, numbered into segments and
+     * thinned to about limitPerDevice points, oldest point first per device.
+     */
     @Transactional(readOnly = true)
-    public List<DevicePoint> tracks(UUID accountId, TimeRange period, int intervalSeconds, int limitPerDevice) {
-        return deviceLocationRepository.findTracks(accountId, period.from(), period.to(), intervalSeconds,
-                limitPerDevice);
+    public List<DevicePoint> tracks(UUID accountId, double lat, double lon, int radiusMeters, TimeRange period,
+                                    Duration segmentGap, int limitPerDevice) {
+        return deviceLocationRepository.findTracks(accountId, lat, lon, radiusMeters, period.from(), period.to(),
+                Math.toIntExact(segmentGap.toSeconds()), limitPerDevice);
     }
 }

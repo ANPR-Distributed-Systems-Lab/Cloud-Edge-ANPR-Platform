@@ -25,6 +25,7 @@
   --app-color-accent-soft: rgba(238, 242, 243, 0.18);
   --app-color-on-accent: #0a1013;
   --app-color-alert: #ef3b45;
+  --app-color-radar: #4ade80;
   --app-color-error: #ef3b45;
   --app-color-error-soft: rgba(239, 59, 69, 0.25);
   --app-color-success: #9fb8ad;
@@ -124,6 +125,28 @@ button {
 
 button:hover:not(:disabled) {
   background: var(--app-color-highlight);
+}
+
+/* An action or a link shown as underlined text, where a framed button would be too heavy. */
+button.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-color-accent);
+  font-family: var(--app-font-display);
+  font-size: 1rem;
+  font-weight: normal;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-transform: none;
+
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration-thickness: 2px;
+  }
 }
 
 :focus-visible {

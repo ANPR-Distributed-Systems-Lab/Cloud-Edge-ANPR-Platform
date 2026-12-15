@@ -25,7 +25,8 @@ import {
 } from '../../../../api/generated/operations';
 import { QUIET_TRANSIENT_ERRORS } from '../../../../core/error.interceptor';
 import { isHandledGlobally, isTransient } from '../../../../core/http/error-messages';
-import { DetectionTable } from '../../components/detection-table/detection-table';
+import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
+import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
 import { LiveFeedMap } from '../../components/live-feed-map/live-feed-map';
 
 // A constant until poll intervals are part of the runtime config (public/config.json).
@@ -47,7 +48,7 @@ const QUIET = { context: new HttpContext().set(QUIET_TRANSIENT_ERRORS, true) };
 
 @Component({
   selector: 'app-live-feed-page',
-  imports: [DatePipe, DecimalPipe, DetectionTable, LiveFeedMap],
+  imports: [DatePipe, DecimalPipe, DetectionDetails, DetectionTable, LiveFeedMap],
   templateUrl: './live-feed-page.html',
   styleUrl: './live-feed-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,6 +67,8 @@ export class LiveFeedPage {
   protected readonly error = signal<string | null>(null);
   // Never equal, so picking the same plate again still moves the map back to it.
   protected readonly selected = signal<DetectionResponse | null>(null, { equal: () => false });
+  /** The detection whose details window is open. */
+  protected readonly opened = signal<DetectionResponse | null>(null);
   protected readonly windowMinutes = WINDOW_MINUTES;
 
   /** Where the next poll continues; opaque, issued by the server. Undefined starts from now. */

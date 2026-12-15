@@ -9,6 +9,8 @@
 .table-scroll {
   max-height: var(--monitor-height, none);
   overflow: auto;
+  /* Keeps room for the scrollbar, which would otherwise cover the last pixels of the rows. */
+  scrollbar-gutter: stable;
   border: 1px solid var(--app-color-border);
 }
 
@@ -100,14 +102,6 @@ tr.wanted {
   font-size: 0.8rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-}
-
-/* Links in the table: large enough to hit (44 px), underlined so they read as links. */
-td a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--app-color-accent);
 }
 
 .empty {

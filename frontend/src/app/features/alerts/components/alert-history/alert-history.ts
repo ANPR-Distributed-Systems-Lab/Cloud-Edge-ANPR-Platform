@@ -13,19 +13,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import {
   DetectionPage,
+  DetectionResponse,
   DetectionsService,
   DetectionSortField,
   SortDirection,
 } from '../../../../api/generated/operations';
 import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
+import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
 
 const PAGE_SIZE = 10;
 
 /** View 6: every detection of a wanted plate, newest first (GET /api/v1/detections/search). */
 @Component({
   selector: 'app-alert-history',
-  imports: [DatePipe, DecimalPipe],
+  imports: [DatePipe, DecimalPipe, DetectionDetails],
   templateUrl: './alert-history.html',
   styleUrl: './alert-history.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +43,8 @@ export class AlertHistory implements OnInit {
   protected readonly history = signal<DetectionPage | null>(null);
   protected readonly pageNumber = signal(0);
   protected readonly error = signal<string | null>(null);
+  /** The detection shown in the details window. */
+  protected readonly opened = signal<DetectionResponse | null>(null);
 
   ngOnInit(): void {
     this.load(0);

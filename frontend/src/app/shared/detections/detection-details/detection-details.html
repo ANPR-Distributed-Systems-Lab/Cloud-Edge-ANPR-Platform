@@ -1,0 +1,144 @@
+<dialog #dialog aria-labelledby="detection-details-title" (close)="closed.emit()">
+  <header>
+    <h2 id="detection-details-title">{{ detection().plate }}</h2>
+    @if (detection().alertId) {
+      <span class="badge">Wanted</span>
+    }
+    <button type="button" class="close" aria-label="Close" (click)="dialog.close()">×</button>
+  </header>
+
+  <div class="content">
+    <div class="photo">
+      @if (photoFailed()) {
+        <p role="status">Photo not available yet.</p>
+        <button type="button" (click)="loadPhoto()">Try again</button>
+      } @else if (photoUrl(); as url) {
+        <a [href]="url" target="_blank" rel="noopener noreferrer">
+          <img
+            #photo
+            [src]="url"
+            [alt]="'Photo of ' + detection().plate + ', opens in full size'"
+            (load)="photoLoaded(photo)"
+            (error)="photoFailed.set(true)"
+          />
+          @if (plateBox(); as box) {
+            <svg
+              class="frame"
+              aria-hidden="true"
+              [attr.viewBox]="'0 0 ' + photoSize()!.width + ' ' + photoSize()!.height"
+            >
+              <rect
+                [attr.x]="box.x"
+                [attr.y]="box.y"
+                [attr.width]="box.width"
+                [attr.height]="box.height"
+              />
+            </svg>
+          }
+        </a>
+        @if (plateBox(); as box) {
+          <!-- The same photo again; the viewBox shows only the part with the plate. -->
+          <svg
+            class="plate"
+            role="img"
+            [attr.aria-label]="'Plate ' + detection().plate + ' cut out of the photo'"
+            [attr.viewBox]="box.x + ' ' + box.y + ' ' + box.width + ' ' + box.height"
+          >
+            <image
+              [attr.href]="url"
+              [attr.width]="photoSize()!.width"
+              [attr.height]="photoSize()!.height"
+            />
+          </svg>
+        }
+      } @else {
+        <p role="status">Loading the photo…</p>
+      }
+    </div>
+
+    <div class="data">
+      @if (alert(); as alert) {
+        <h3>Alert</h3>
+        <dl>
+          <div class="wide">
+            <dt>Description</dt>
+            <dd>{{ alert.alertText ?? 'No description' }}</dd>
+          </div>
+          <div>
+            <dt>Added</dt>
+            <dd>{{ alert.createdAt | date: 'medium' }}</dd>
+          </div>
+        </dl>
+      }
+
+      <h3>Detection</h3>
+      <dl>
+        <div>
+          <dt>Detected</dt>
+          <dd>{{ detection().detectedAt | date: 'medium' }}</dd>
+        </div>
+        <div>
+          <dt>Camera position</dt>
+          <dd>
+            {{ detection().position.lat | number: '1.5-5' }},
+            {{ detection().position.lon | number: '1.5-5' }}
+          </dd>
+        </div>
+        @if (detection().accuracyM != null) {
+          <div>
+            <dt>GPS accuracy</dt>
+            <dd>±{{ detection().accuracyM | number: '1.0-1' }} m</dd>
+          </div>
+        }
+        @if (detection().fixAgeMs != null) {
+          <div>
+            <dt>GPS reading age</dt>
+            <dd>{{ detection().fixAgeMs! / 1000 | number: '1.1-1' }} s</dd>
+          </div>
+        }
+        <div>
+          <dt>Text confidence</dt>
+          <dd>{{ detection().ocrConfidence | percent }}</dd>
+        </div>
+        <div>
+          <dt>Plate confidence</dt>
+          <dd>{{ detection().detectorConfidence | percent }}</dd>
+        </div>
+      </dl>
+
+      @if (history(); as history) {
+        <h3>History of the plate</h3>
+        <dl>
+          <div>
+            <dt>Times seen</dt>
+            <dd>{{ history.count }}</dd>
+          </div>
+          <div>
+            <dt>First seen</dt>
+            <dd>{{ history.firstSeenAt | date: 'medium' }}</dd>
+          </div>
+          <div>
+            <dt>Last seen</dt>
+            <dd>{{ history.lastSeenAt | date: 'medium' }}</dd>
+          </div>
+        </dl>
+      }
+
+      @if (incomplete()) {
+        <p class="incomplete" role="status">Some details could not be loaded.</p>
+      }
+
+      <h3>Technical</h3>
+      <dl>
+        <div class="wide">
+          <dt>Device ID</dt>
+          <dd class="id">{{ detection().deviceId }}</dd>
+        </div>
+        <div class="wide">
+          <dt>Detection ID</dt>
+          <dd class="id">{{ detection().detectionId }}</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</dialog>

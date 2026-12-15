@@ -168,7 +168,7 @@ describe('DeviceOverviewPage', () => {
 
     expect(text()).not.toContain('Current state');
     // The hour depends on the time zone of the machine that runs the tests.
-    expect(text()).toMatch(/Last known state\s+\(Nov 29, \d{1,2}:01\s[AP]M\)/);
+    expect(text()).toMatch(/Last known state\s+\(29 Nov, \d{2}:01\)/);
     expect(text()).toContain('63 °C');
   });
 

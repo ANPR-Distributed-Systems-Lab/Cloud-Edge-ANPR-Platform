@@ -6,13 +6,15 @@
           <th scope="col">Detected</th>
           <th scope="col">Plate</th>
           <th scope="col">Position</th>
-          <th scope="col">Photo</th>
+          <th scope="col">Details</th>
         </tr>
       </thead>
       <tbody>
         @for (detection of detections(); track detection.detectionId) {
           <tr [class.wanted]="detection.alertId">
-            <th scope="row">{{ detection.detectedAt | date: 'mediumTime' }}</th>
+            <th scope="row">
+              {{ detection.detectedAt | date: (showDate() ? 'medium' : 'mediumTime') }}
+            </th>
             <td>
               <button
                 type="button"
@@ -31,15 +33,14 @@
               <span>{{ detection.position.lon | number: '1.5-5' }}</span>
             </td>
             <td>
-              @if (detection.imageUrl) {
-                <a
-                  [href]="detection.imageUrl"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  [attr.aria-label]="'Open the photo of ' + detection.plate"
-                  >Open</a
-                >
-              }
+              <button
+                type="button"
+                class="text-link"
+                (click)="details.emit(detection)"
+                [attr.aria-label]="'Details of ' + detection.plate"
+              >
+                Details
+              </button>
             </td>
           </tr>
         }

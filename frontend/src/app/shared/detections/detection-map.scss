@@ -158,6 +158,12 @@
   }
 
   /* Route of the device: a thin light line, so the pins stay readable on top of it. */
+  .route-dot {
+    stroke: var(--app-color-brand);
+    fill: var(--app-color-brand);
+    fill-opacity: 0.7;
+  }
+
   .route {
     stroke: var(--app-color-brand);
     stroke-width: 2;

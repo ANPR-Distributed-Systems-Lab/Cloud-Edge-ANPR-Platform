@@ -10,6 +10,7 @@ import {
   DeviceTrack,
   provideApi,
   RadialAnalysisResponse,
+  TrackPoint,
 } from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
 import { NotificationService } from '../../../../core/notification.service';
@@ -30,19 +31,16 @@ function detection(plate: string, detectedAt: string): DetectionResponse {
   };
 }
 
+function point(id: string, recordedAt: string): TrackPoint {
+  return { locationId: id, position: { lat: 50.2885, lon: 18.6754 }, recordedAt };
+}
+
 const TRACK: DeviceTrack = {
   deviceId: 'device-1',
-  truncated: false,
-  points: [
+  thinned: false,
+  segments: [
     {
-      locationId: 'point-1',
-      position: { lat: 50.287, lon: 18.674 },
-      recordedAt: '2026-12-06T11:59:00Z',
-    },
-    {
-      locationId: 'point-2',
-      position: { lat: 50.2885, lon: 18.6754 },
-      recordedAt: '2026-12-06T12:00:00Z',
+      points: [point('point-1', '2026-12-06T11:59:00Z'), point('point-2', '2026-12-06T12:00:00Z')],
     },
   ],
 };
@@ -132,7 +130,7 @@ describe('RadialPage', () => {
     await render();
   }
 
-  it('asks for the point, the radius and the time range, with a route that fits the limit', async () => {
+  it('asks for the point, the radius and the time range', async () => {
     await analyze();
 
     const sent = request();
@@ -144,8 +142,8 @@ describe('RadialPage', () => {
     // The inputs hold the local time, the API takes UTC.
     expect(params.get('from')).toBe(new Date('2026-12-06T10:00').toISOString());
     expect(params.get('to')).toBe(new Date('2026-12-07T10:00').toISOString());
-    // 86 400 s in at most 5000 points.
-    expect(params.get('trackIntervalSeconds')).toBe('18');
+    // The server chooses the density of the route since API 0.6.0.
+    expect(params.has('trackIntervalSeconds')).toBe(false);
     expect(text()).toContain('Loading');
   });
 
@@ -166,10 +164,10 @@ describe('RadialPage', () => {
     ['lon', '', 'Enter a number from -180 to 180.'],
     ['lon', '180.1', 'Enter a number from -180 to 180.'],
     ['lon', '-180.1', 'Enter a number from -180 to 180.'],
-    ['radius', '', 'Enter a whole number from 25 to 5000.'],
-    ['radius', '24', 'Enter a whole number from 25 to 5000.'],
-    ['radius', '5001', 'Enter a whole number from 25 to 5000.'],
-    ['radius', '50.5', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '', 'Enter a whole number from 25 to 50000.'],
+    ['radius', '24', 'Enter a whole number from 25 to 50000.'],
+    ['radius', '50001', 'Enter a whole number from 25 to 50000.'],
+    ['radius', '50.5', 'Enter a whole number from 25 to 50000.'],
     ['from', '', 'Enter a date and time.'],
     ['to', '', 'Enter a date and time.'],
     ['to', '2026-12-06T10:00', '"To" must be later than "From".'],
@@ -186,7 +184,15 @@ describe('RadialPage', () => {
     fill('to', '2026-12-13T10:00');
     await analyze();
 
-    expect(request().request.params.get('trackIntervalSeconds')).toBe('121');
+    const params = new URL(request().request.urlWithParams, 'http://localhost').searchParams;
+    expect(params.get('to')).toBe(new Date('2026-12-13T10:00').toISOString());
+  });
+
+  it('takes a radius of 50 km', async () => {
+    fill('radius', '50000');
+    await analyze();
+
+    expect(request().request.params.get('radiusMeters')).toBe('50000');
   });
 
   it('lists the detections with the date, newest first', async () => {
@@ -221,20 +227,57 @@ describe('RadialPage', () => {
     http.match(() => true);
   });
 
-  it('draws the circle, the route and a pin for each detection', async () => {
+  it('shows no photo when the server has none for it', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
     await analyze();
-    await answer(
-      resultOf([
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+
+    fixture.nativeElement.querySelector('[aria-label="Details of AAA111"]').click();
+    await render();
+    http
+      .expectOne('/api/v1/detections/id-AAA111')
+      .flush({ ...detection('AAA111', '2026-12-06T12:00:00Z'), imageUrl: null });
+    await render();
+    // The window also asks for the history of the plate.
+    http.match(() => true);
+
+    expect(fixture.nativeElement.querySelector('dialog').textContent).toContain(
+      'Photo not available yet.',
+    );
+  });
+
+  it('draws the circle, a line for each pass of the route and a pin for each detection', async () => {
+    await analyze();
+    await answer({
+      ...resultOf([
         detection('AAA111', '2026-12-06T12:00:00Z'),
         { ...detection('BBB222', '2026-12-07T08:00:00Z'), alertId: 'alert-1' },
       ]),
-    );
+      tracks: [
+        {
+          ...TRACK,
+          segments: [
+            ...TRACK.segments,
+            {
+              points: [
+                point('point-3', '2026-12-06T13:00:00Z'),
+                point('point-4', '2026-12-06T13:01:00Z'),
+              ],
+            },
+            // A single point is still a pass through the circle.
+            { points: [point('point-5', '2026-12-06T14:00:00Z')] },
+          ],
+        },
+      ],
+    });
 
     expect(drawn('area')).toBe(1);
-    expect(drawn('route')).toBe(1);
+    expect(drawn('route')).toBe(2);
+    expect(drawn('route-dot')).toBe(1);
+    expect(text()).not.toContain('The route is simplified');
     expect(drawn('pin')).toBe(2);
     expect(drawn('wanted')).toBe(1);
-    expect(text()).not.toContain('recorded no route');
+    expect(text()).not.toContain('did not pass through');
   });
 
   it('takes the point clicked on the map, and asks only after Analyze', async () => {
@@ -354,8 +397,15 @@ describe('RadialPage', () => {
     await analyze();
     await answer({ ...resultOf([]), tracks: [] });
 
-    expect(text()).toContain('The device recorded no route in this time range.');
+    expect(text()).toContain('The device did not pass through this area in this time range.');
     expect(drawn('area')).toBe(1);
+  });
+
+  it('says when the route is simplified', async () => {
+    await analyze();
+    await answer({ ...resultOf([]), tracks: [{ ...TRACK, thinned: true }] });
+
+    expect(text()).toContain('The route is simplified');
   });
 
   it('says so when nothing was detected there', async () => {

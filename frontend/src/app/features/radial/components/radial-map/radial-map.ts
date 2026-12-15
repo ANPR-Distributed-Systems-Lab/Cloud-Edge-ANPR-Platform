@@ -107,11 +107,19 @@ export class RadialMap {
     }
     // Usually one route; more when the device was replaced within the time range.
     for (const track of result.tracks) {
-      const points = track.points.map((point): L.LatLngTuple => [
-        point.position.lat,
-        point.position.lon,
-      ]);
-      this.drawing.addLayer(L.polyline(points, { className: 'route', interactive: false }));
+      // One line per pass through the circle, so that two passes are not joined across the map.
+      for (const segment of track.segments) {
+        const points = segment.points.map((point): L.LatLngTuple => [
+          point.position.lat,
+          point.position.lon,
+        ]);
+        // A pass with a single point has no line, so it is drawn as a dot to stay visible.
+        this.drawing.addLayer(
+          points.length > 1
+            ? L.polyline(points, { className: 'route', interactive: false })
+            : L.circleMarker(points[0], { className: 'route-dot', radius: 3, interactive: false }),
+        );
+      }
     }
     for (const detection of result.detections) {
       const pin = detectionPin(detection, (picked) => this.details.emit(picked));

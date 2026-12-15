@@ -19,13 +19,18 @@
         </p>
       }
       @if (result.tracks.length === 0) {
-        <p class="empty">The device recorded no route in this time range.</p>
+        <p class="empty">The device did not pass through this area in this time range.</p>
       }
     }
 
     <div class="monitor" [class.with-list]="newestFirst().length > 0">
       <section>
         <h2>Map</h2>
+        @if (thinned()) {
+          <p class="thinned">
+            The route is simplified: there were too many points to show them all.
+          </p>
+        }
         <app-radial-map
           [area]="area()"
           [result]="result()"

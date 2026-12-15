@@ -31,8 +31,18 @@ function detection(plate: string, detectedAt: string): DetectionResponse {
   };
 }
 
-function point(id: string, recordedAt: string): TrackPoint {
-  return { locationId: id, position: { lat: 50.2885, lon: 18.6754 }, recordedAt };
+const CENTER = { lat: 50.2885, lon: 18.6754 };
+
+function point(id: string, recordedAt: string, position = CENTER): TrackPoint {
+  return { locationId: id, position, recordedAt };
+}
+
+/** A point east of the centre: the circle of the tests is 500 m, its margin ends at 600 m. */
+function eastBy(metres: number): { lat: number; lon: number } {
+  return {
+    lat: CENTER.lat,
+    lon: CENTER.lon + metres / (111_195 * Math.cos((CENTER.lat * Math.PI) / 180)),
+  };
 }
 
 const TRACK: DeviceTrack = {
@@ -122,6 +132,13 @@ describe('RadialPage', () => {
     fixture.nativeElement
       .querySelector(selector)
       .dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }));
+    await render();
+  }
+
+  async function doubleClick(selector: string, clientX = 0, clientY = 0): Promise<void> {
+    fixture.nativeElement
+      .querySelector(selector)
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX, clientY }));
     await render();
   }
 
@@ -282,8 +299,8 @@ describe('RadialPage', () => {
     expect(text()).not.toContain('did not pass through');
   });
 
-  it('takes the point clicked on the map, and asks only after Analyze', async () => {
-    await click('.map', 40, 30);
+  it('takes the point double-clicked on the map, and asks only after Analyze', async () => {
+    await doubleClick('.map', 40, 30);
 
     // A little to the south east of the centre of Gliwice, where the map starts.
     expect(valueOf('lat')).toMatch(/^50\.29\d{0,3}$/);
@@ -296,7 +313,7 @@ describe('RadialPage', () => {
 
   it('draws the chosen circle with the radius of the form, and none when it is wrong', async () => {
     // The map has no size in the test DOM: only a circle at its centre is drawn.
-    await click('.map');
+    await doubleClick('.map');
     const before = circle();
     expect(before).not.toBeNull();
 
@@ -312,7 +329,7 @@ describe('RadialPage', () => {
   it.each([
     ['the radius', () => fill('radius', '100')],
     ['the time range', () => fill('from', '2026-12-06T11:00')],
-    ['the point', () => click('.map')],
+    ['the point', () => doubleClick('.map')],
   ])('removes the result when %s changes, so there is only one circle', async (_, change) => {
     await analyze();
     await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
@@ -336,7 +353,7 @@ describe('RadialPage', () => {
 
   it('turns one radar over the circle, as large as the circle, and none when it is wrong', async () => {
     const radars = () => fixture.nativeElement.querySelectorAll('.map .radar');
-    await click('.map');
+    await doubleClick('.map');
     for (const radius of ['500', '1000']) {
       fill('radius', radius);
       await render();
@@ -351,6 +368,33 @@ describe('RadialPage', () => {
     fill('radius', '10');
     await render();
     expect(radars().length).toBe(0);
+  });
+
+  it('keeps the point and the result after a single click, as to close a popup', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await click('.map', 40, 30);
+
+    expect(valueOf('lat')).toBe('50.2885');
+    expect(text()).toContain('AAA111');
+  });
+
+  it('does not zoom in on a double click, as it chooses the point', async () => {
+    await doubleClick('.map');
+    const before = circle();
+    await doubleClick('.map');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await render();
+
+    expect(circle()).toBe(before);
+  });
+
+  it('takes the point double-clicked on a line of the route', async () => {
+    await analyze();
+    await answer(resultOf([]));
+    await doubleClick('.map path.route', 40, 30);
+
+    expect(valueOf('lat')).not.toBe('50.2885');
   });
 
   it('keeps the point when a pin is clicked', async () => {
@@ -469,6 +513,39 @@ describe('RadialPage', () => {
         swatch.classList.value.split(' ').sort().join(' '),
       ),
     ).toEqual(['route-0 swatch', 'route-1 swatch', 'route-2 swatch']);
+  });
+
+  it('leaves out a pass that went only past the circle, and its colour', async () => {
+    const pass = (id: string, metres: number) => ({
+      points: [
+        point(`${id}-a`, '2026-12-06T12:00:00Z', eastBy(metres)),
+        point(`${id}-b`, '2026-12-06T12:01:00Z', eastBy(metres + 50)),
+      ],
+    });
+    await analyze();
+    await answer({
+      ...resultOf([]),
+      tracks: [{ ...TRACK, segments: [pass('inside', 0), pass('past', 520), pass('again', 100)] }],
+    });
+
+    expect(drawn('route')).toBe(2);
+    expect([drawn('route-0'), drawn('route-1'), drawn('route-2')]).toEqual([1, 1, 0]);
+    expect(fixture.nativeElement.querySelector('.passes summary').textContent).toBe(
+      'Passes through the area: 2',
+    );
+  });
+
+  it('says the device did not pass through when it went only past the circle', async () => {
+    await analyze();
+    await answer({
+      ...resultOf([]),
+      tracks: [
+        { ...TRACK, segments: [{ points: [point('past', '2026-12-06T12:00:00Z', eastBy(550))] }] },
+      ],
+    });
+
+    expect(text()).toContain('The device did not pass through this area in this time range.');
+    expect(drawn('route') + drawn('route-dot')).toBe(0);
   });
 
   it('says when the route is simplified', async () => {

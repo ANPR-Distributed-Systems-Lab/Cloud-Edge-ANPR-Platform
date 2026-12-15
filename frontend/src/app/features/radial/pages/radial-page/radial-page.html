@@ -18,7 +18,7 @@
           No detections within {{ result.radiusMeters }} m of this point in this time range.
         </p>
       }
-      @if (result.tracks.length === 0) {
+      @if (passes().length === 0) {
         <p class="empty">The device did not pass through this area in this time range.</p>
       }
     }

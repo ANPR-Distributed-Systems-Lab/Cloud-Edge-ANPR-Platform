@@ -45,6 +45,106 @@ export function passTime(segment: TrackSegment): string {
   return `${from} – ${formatDate(end, sameDay ? 'HH:mm' : DAY_AND_TIME, APP_LOCALE)}`;
 }
 
+/** A pass of the route and its parts inside the circle: more than one if it left and came back. */
+export interface Pass {
+  segment: TrackSegment;
+  parts: GeoPoint[][];
+}
+
+/**
+ * The passes of all devices cut to the circle, in the order of their colours. The API sends the
+ * route of a circle 100 m wider, so that the line can end on the edge; a pass seen only in this
+ * margin went past the circle and is left out.
+ */
+export function passesInside(result: RadialAnalysisResponse): Pass[] {
+  return result.tracks
+    .flatMap((track) => track.segments)
+    .map((segment) => ({
+      segment,
+      parts: insideCircle(
+        segment.points.map((point) => point.position),
+        result.center,
+        result.radiusMeters,
+      ),
+    }))
+    .filter((pass) => pass.parts.length > 0);
+}
+
+/** Metres in a degree of latitude, on the 6371 km sphere (L.CRS.Earth.R) Leaflet draws on. */
+const METRES_PER_DEGREE = (Math.PI / 180) * 6_371_000;
+
+/**
+ * The parts of a line inside the circle, each ending on its edge where the line crosses it.
+ * Flat metres around the centre: at 50 km a few metres off, less than the width of the line.
+ */
+export function insideCircle(
+  points: GeoPoint[],
+  center: GeoPoint,
+  radiusMeters: number,
+): GeoPoint[][] {
+  const lonScale = Math.cos((center.lat * Math.PI) / 180);
+  const toMetres = (point: GeoPoint) => ({
+    x: (point.lon - center.lon) * lonScale * METRES_PER_DEGREE,
+    y: (point.lat - center.lat) * METRES_PER_DEGREE,
+  });
+  if (points.length === 1) {
+    const { x, y } = toMetres(points[0]);
+    return Math.hypot(x, y) <= radiusMeters ? [[points[0]]] : [];
+  }
+  const parts: GeoPoint[][] = [];
+  let open: GeoPoint[] | null = null;
+  for (let i = 1; i < points.length; i++) {
+    const [from, to] = [points[i - 1], points[i]];
+    const inside = insideShare(toMetres(from), toMetres(to), radiusMeters);
+    if (inside === null) {
+      open = null;
+      continue;
+    }
+    // A point of the data stays as it is; only a crossing of the edge is computed.
+    const at = (share: number): GeoPoint => {
+      if (share === 0 || share === 1) {
+        return share === 0 ? from : to;
+      }
+      return {
+        lat: from.lat + (to.lat - from.lat) * share,
+        lon: from.lon + (to.lon - from.lon) * share,
+      };
+    };
+    if (open !== null && inside.start === 0) {
+      open.push(at(inside.end));
+    } else {
+      open = [at(inside.start), at(inside.end)];
+      parts.push(open);
+    }
+  }
+  return parts;
+}
+
+/**
+ * Which share of the line from a to b (0 at a, 1 at b) lies inside the circle, or null when none.
+ * Solves |a + share * (b - a)| = radius.
+ */
+function insideShare(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  radius: number,
+): { start: number; end: number } | null {
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const qa = dx * dx + dy * dy;
+  const qb = 2 * (a.x * dx + a.y * dy);
+  const qc = a.x * a.x + a.y * a.y - radius * radius;
+  if (qa === 0) {
+    return qc <= 0 ? { start: 0, end: 1 } : null;
+  }
+  const discriminant = qb * qb - 4 * qa * qc;
+  if (discriminant <= 0) {
+    return null;
+  }
+  const start = Math.max(0, (-qb - Math.sqrt(discriminant)) / (2 * qa));
+  const end = Math.min(1, (-qb + Math.sqrt(discriminant)) / (2 * qa));
+  return start < end ? { start, end } : null;
+}
+
 /** Five decimals of a degree: about a metre. */
 function round(degrees: number): number {
   return Number(degrees.toFixed(5));
@@ -71,7 +171,7 @@ export class RadialMap {
   readonly selected = input<DetectionResponse | null>(null);
   /** The detection whose details were asked for in its popup. */
   readonly details = output<DetectionResponse>();
-  /** The point clicked on the map. */
+  /** The point double-clicked on the map. */
   readonly picked = output<GeoPoint>();
 
   private readonly container = viewChild.required<ElementRef<HTMLElement>>('map');
@@ -88,11 +188,14 @@ export class RadialMap {
       this.map = createDetectionMap(this.container().nativeElement)
         .addLayer(this.circle)
         .addLayer(this.drawing)
-        .on('click', (event) => {
+        // A single click only closes a popup; choosing the point takes a double click.
+        .on('dblclick', (event) => {
           // After a trip around the world Leaflet counts past 180 degrees; wrap() brings it back.
           const { lat, lng } = event.latlng.wrap();
           this.picked.emit({ lat: round(lat), lon: round(lng) });
         });
+      // Only on this map: here a double click chooses the point.
+      this.map.doubleClickZoom.disable();
     });
     inject(DestroyRef).onDestroy(() => this.map?.remove());
 
@@ -126,25 +229,20 @@ export class RadialMap {
     if (result === null) {
       return;
     }
-    // Counted over all devices (more than one after a replacement), as the list under the map.
-    let pass = 0;
-    for (const track of result.tracks) {
-      // One line per pass through the circle, so that two passes are not joined across the map.
-      for (const segment of track.segments) {
-        const color = `route-${pass++ % ROUTE_COLORS}`;
-        const points = segment.points.map((point): L.LatLngTuple => [
-          point.position.lat,
-          point.position.lon,
-        ]);
-        // A pass with a single point has no line, so it is drawn as a dot to stay visible.
+    // One line per pass, so that two passes are not joined across the map.
+    passesInside(result).forEach((pass, index) => {
+      const color = `route-${index % ROUTE_COLORS}`;
+      for (const part of pass.parts) {
+        const points = part.map((point): L.LatLngTuple => [point.lat, point.lon]);
+        // A part with a single point has no line, so it is drawn as a dot to stay visible.
         const layer =
           points.length > 1
             ? L.polyline(points, { className: `route ${color}` })
             : L.circleMarker(points[0], { className: `route-dot ${color}`, radius: 3 });
-        // A click on the line still reaches the map and chooses the point.
-        this.drawing.addLayer(layer.bindTooltip(passTime(segment), { sticky: true }));
+        // A double click on the line still reaches the map and chooses the point.
+        this.drawing.addLayer(layer.bindTooltip(passTime(pass.segment), { sticky: true }));
       }
-    }
+    });
     for (const detection of result.detections) {
       const pin = detectionPin(detection, (picked) => this.details.emit(picked));
       this.drawing.addLayer(pin);

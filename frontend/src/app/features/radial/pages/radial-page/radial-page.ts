@@ -19,7 +19,12 @@ import { NotificationService } from '../../../../core/notification.service';
 import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
 import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
 import { RadialArea, RadialForm, RadialQuery } from '../../components/radial-form/radial-form';
-import { passTime, RadialMap, ROUTE_COLORS } from '../../components/radial-map/radial-map';
+import {
+  passesInside,
+  passTime,
+  RadialMap,
+  ROUTE_COLORS,
+} from '../../components/radial-map/radial-map';
 
 /** View 2: which plates were detected near a point in a time range (GET /radial-analysis). */
 @Component({
@@ -47,10 +52,11 @@ export class RadialPage {
   /** The API returns the oldest first; the list shows the newest on top. */
   protected readonly newestFirst = computed(() => [...(this.result()?.detections ?? [])].reverse());
   protected readonly routeColors = ROUTE_COLORS;
-  /** The times of the passes, in the order of their colours on the map. */
-  protected readonly passes = computed(() =>
-    (this.result()?.tracks ?? []).flatMap((track) => track.segments).map(passTime),
-  );
+  /** The times of the passes inside the circle, in the order of their colours on the map. */
+  protected readonly passes = computed(() => {
+    const result = this.result();
+    return result === null ? [] : passesInside(result).map((pass) => passTime(pass.segment));
+  });
   /** The API leaves out some points of a long route; the page says so. */
   protected readonly thinned = computed(
     () => this.result()?.tracks.some((track) => track.thinned) ?? false,

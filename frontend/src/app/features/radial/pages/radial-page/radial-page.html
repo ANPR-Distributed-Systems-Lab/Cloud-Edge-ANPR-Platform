@@ -18,14 +18,19 @@
           No detections within {{ result.radiusMeters }} m of this point in this time range.
         </p>
       }
-      @if (result.tracks.length === 0) {
-        <p class="empty">The device recorded no route in this time range.</p>
+      @if (passes().length === 0) {
+        <p class="empty">The device did not pass through this area in this time range.</p>
       }
     }
 
     <div class="monitor" [class.with-list]="newestFirst().length > 0">
       <section>
         <h2>Map</h2>
+        @if (thinned()) {
+          <p class="thinned">
+            The route is simplified: there were too many points to show them all.
+          </p>
+        }
         <app-radial-map
           [area]="area()"
           [result]="result()"
@@ -33,6 +38,20 @@
           (details)="opened.set($event)"
           (picked)="form.setPoint($event)"
         />
+        @if (passes().length > 0) {
+          <!-- The times are also on the lines of the map, but only for a mouse. -->
+          <details class="passes">
+            <summary>Passes through the area: {{ passes().length }}</summary>
+            <ol>
+              @for (pass of passes(); track $index) {
+                <li>
+                  <span class="swatch route-{{ $index % routeColors }}" aria-hidden="true"></span
+                  >{{ pass }}
+                </li>
+              }
+            </ol>
+          </details>
+        }
       </section>
 
       @if (newestFirst().length > 0) {

@@ -26,6 +26,12 @@
   --app-color-on-accent: #0a1013;
   --app-color-alert: #ef3b45;
   --app-color-radar: #4ade80;
+  /* Passes of the route in View 2, in turn: none is red, green, white or grey like the rest. */
+  --app-color-route-1: #60a5fa;
+  --app-color-route-2: #fbbf24;
+  --app-color-route-3: #c084fc;
+  --app-color-route-4: #22d3ee;
+  --app-color-route-5: #fb923c;
   --app-color-error: #ef3b45;
   --app-color-error-soft: rgba(239, 59, 69, 0.25);
   --app-color-success: #9fb8ad;

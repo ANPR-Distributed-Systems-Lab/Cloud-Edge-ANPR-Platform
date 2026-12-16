@@ -108,7 +108,7 @@ export class DetectionDetails implements OnInit {
       .subscribe({
         next: (fresh) => {
           this.photoUrl.set(fresh.imageUrl ?? null);
-          this.photoFailed.set(fresh.imageUrl === undefined);
+          this.photoFailed.set(!fresh.imageUrl);
         },
         error: () => this.photoFailed.set(true),
       });

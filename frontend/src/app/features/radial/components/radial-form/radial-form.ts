@@ -13,7 +13,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 // The limits of the API.
 const MAX_RANGE_MS = 7 * DAY_MS;
 const MIN_RADIUS = 25;
-const MAX_RADIUS = 5000;
+const MAX_RADIUS = 50_000;
 
 const DEFAULT_RADIUS = 500;
 

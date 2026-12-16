@@ -19,10 +19,12 @@ import { NotificationService } from '../../../../core/notification.service';
 import { DetectionDetails } from '../../../../shared/detections/detection-details/detection-details';
 import { DetectionTable } from '../../../../shared/detections/detection-table/detection-table';
 import { RadialArea, RadialForm, RadialQuery } from '../../components/radial-form/radial-form';
-import { RadialMap } from '../../components/radial-map/radial-map';
-
-/** The API returns at most this many points of the route. */
-const MAX_TRACK_POINTS = 5000;
+import {
+  passesInside,
+  passTime,
+  RadialMap,
+  ROUTE_COLORS,
+} from '../../components/radial-map/radial-map';
 
 /** View 2: which plates were detected near a point in a time range (GET /radial-analysis). */
 @Component({
@@ -49,6 +51,16 @@ export class RadialPage {
   protected readonly opened = signal<DetectionResponse | null>(null);
   /** The API returns the oldest first; the list shows the newest on top. */
   protected readonly newestFirst = computed(() => [...(this.result()?.detections ?? [])].reverse());
+  protected readonly routeColors = ROUTE_COLORS;
+  /** The times of the passes inside the circle, in the order of their colours on the map. */
+  protected readonly passes = computed(() => {
+    const result = this.result();
+    return result === null ? [] : passesInside(result).map((pass) => passTime(pass.segment));
+  });
+  /** The API leaves out some points of a long route; the page says so. */
+  protected readonly thinned = computed(
+    () => this.result()?.tracks.some((track) => track.thinned) ?? false,
+  );
 
   /** The result always belongs to what the form says, so any change of the form removes it. */
   protected formChanged(area: RadialArea | null): void {
@@ -69,17 +81,8 @@ export class RadialPage {
     this.notifications.clear();
     this.loading.set(true);
 
-    const seconds = (Date.parse(query.to) - Date.parse(query.from)) / 1000;
     this.request = this.detectionsService
-      .analyzeRadius(
-        query.lat,
-        query.lon,
-        query.radiusMeters,
-        query.from,
-        query.to,
-        // The longer the range, the sparser the route, so all of it fits in the limit of the API.
-        Math.ceil(seconds / MAX_TRACK_POINTS),
-      )
+      .analyzeRadius(query.lat, query.lon, query.radiusMeters, query.from, query.to)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {

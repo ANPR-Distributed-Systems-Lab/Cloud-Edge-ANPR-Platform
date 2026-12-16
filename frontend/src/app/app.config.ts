@@ -2,6 +2,7 @@ import {
   ApplicationConfig,
   inject,
   isDevMode,
+  LOCALE_ID,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
@@ -14,11 +15,13 @@ import { AppConfigService } from './core/app-config.service';
 import { AuthService } from './core/auth.service';
 import { devAccountInterceptor } from './core/dev-account.interceptor';
 import { errorInterceptor } from './core/error.interceptor';
+import { APP_LOCALE } from './core/locale';
 import { authInterceptor } from './core/auth.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: LOCALE_ID, useValue: APP_LOCALE },
     provideAppInitializer(async () => {
       const appConfig = inject(AppConfigService);
       const auth = inject(AuthService);

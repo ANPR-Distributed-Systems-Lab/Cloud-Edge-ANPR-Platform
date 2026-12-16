@@ -6,10 +6,14 @@ import {
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
+  AlertResponse,
+  DetectionPage,
   DetectionResponse,
+  ImagePoint,
   DeviceLiveState,
   LiveFeedResponse,
   provideApi,
+  SortDirection,
 } from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
 import { NotificationService } from '../../../../core/notification.service';
@@ -53,6 +57,17 @@ function page(
   return { detections, nextCursor, hasMore, devices: [DEVICE] };
 }
 
+/** The test DOM has no showModal() and close(), so they do here what the browser does. */
+function stubDialog(): void {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+    this.dispatchEvent(new Event('close'));
+  };
+}
+
 /** A failure that may pass by itself: no connection, or an error of the server. */
 type Transient = 'network' | 503;
 
@@ -68,6 +83,7 @@ describe('LiveFeedPage', () => {
   beforeEach(async () => {
     // Before the component exists: its polling timer starts in the constructor.
     vi.useFakeTimers();
+    stubDialog();
     TestBed.configureTestingModule({
       imports: [LiveFeedPage],
       providers: [
@@ -148,7 +164,7 @@ describe('LiveFeedPage', () => {
     const headers = [...fixture.nativeElement.querySelectorAll('thead th')].map((header: Element) =>
       header.textContent!.trim(),
     );
-    expect(headers).toEqual(['Detected', 'Plate', 'Position', 'Photo']);
+    expect(headers).toEqual(['Detected', 'Plate', 'Position', 'Details']);
   });
 
   it('polls again after 5 seconds from the cursor and puts the new detections on top', async () => {
@@ -341,6 +357,330 @@ describe('LiveFeedPage', () => {
     await render();
 
     expect(text()).toContain('The live feed could not be loaded.');
+  });
+
+  describe('details window', () => {
+    const WANTED = { ...detection('BBB222', 'alert-1'), imageUrl: '/old.jpg' };
+
+    beforeEach(async () => {
+      feedRequest().flush(page([detection('AAA111'), WANTED], 'c1'));
+      await render();
+    });
+
+    const ALERT: AlertResponse = {
+      alertId: 'alert-1',
+      plate: 'BBB222',
+      alertText: 'Stolen, black VW',
+      createdAt: '2026-12-05T10:00:00Z',
+      version: 0,
+    };
+
+    afterEach(() => {
+      // The tests of other parts of the window leave these two unanswered.
+      http.match((request) => request.url.includes('/alerts/') || request.url.endsWith('/search'));
+    });
+
+    function alertRequest(): TestRequest {
+      return http.expectOne('/api/v1/alerts/alert-1');
+    }
+
+    /** The request for the newest (Desc) or the oldest (Asc) detection of the plate. */
+    function historyRequest(direction: SortDirection): TestRequest {
+      return http.expectOne(
+        (request) =>
+          request.url.endsWith('/search') && request.params.get('direction') === direction,
+      );
+    }
+
+    function historyPage(detectedAt: string): DetectionPage {
+      return {
+        items: [{ ...detection('BBB222'), detectedAt }],
+        page: { page: 0, size: 1, totalElements: 4, totalPages: 4 },
+      };
+    }
+
+    /** The value shown under a label, or undefined when the label is not there. */
+    function value(label: string): string | undefined {
+      return [...details()!.querySelectorAll('dl > div')]
+        .find((row) => row.querySelector('dt')!.textContent === label)
+        ?.querySelector('dd')!
+        .textContent!.replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function details(): HTMLDialogElement | null {
+      return fixture.nativeElement.querySelector('dialog');
+    }
+
+    function photo(): HTMLImageElement | null {
+      return fixture.nativeElement.querySelector('dialog img');
+    }
+
+    /** The request for the fresh photo link of a detection. */
+    function photoRequest(plate: string): TestRequest {
+      return http.expectOne(`/api/v1/detections/id-${plate}`);
+    }
+
+    async function openFromList(plate: string): Promise<void> {
+      fixture.nativeElement.querySelector(`[aria-label="Details of ${plate}"]`).click();
+      await render();
+    }
+
+    it('opens from the list with everything known about the detection', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+
+      expect(details()!.open).toBe(true);
+      expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
+      expect(details()!.querySelector('.badge')!.textContent).toBe('Wanted');
+      expect(value('Detected')).toContain('Dec 6, 2026');
+      expect(value('Camera position')).toBe('52.23000, 21.01000');
+      expect(value('Text confidence')).toBe('88%');
+      expect(value('Plate confidence')).toBe('90%');
+      expect(value('Device ID')).toBe(DEVICE.deviceId);
+      expect(value('Detection ID')).toBe('id-BBB222');
+    });
+
+    it('shows the description of the alert and when it was added', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      alertRequest().flush(ALERT);
+      await render();
+
+      expect(value('Description')).toBe('Stolen, black VW');
+      expect(value('Added')).toContain('Dec 5, 2026');
+    });
+
+    it('says so when the alert has no description', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      alertRequest().flush({ ...ALERT, alertText: null });
+      await render();
+
+      expect(value('Description')).toBe('No description');
+    });
+
+    it('shows how often the plate was seen, and the first and the last time', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      const newest = historyRequest(SortDirection.Desc);
+      expect(newest.request.params.get('plate')).toBe('BBB222');
+      expect(newest.request.params.get('sort')).toBe('DETECTED_AT');
+      expect(newest.request.params.get('size')).toBe('1');
+      newest.flush(historyPage('2026-12-13T10:00:00Z'));
+      historyRequest(SortDirection.Asc).flush(historyPage('2026-12-02T10:00:00Z'));
+      await render();
+
+      expect(value('Times seen')).toBe('4');
+      expect(value('First seen')).toContain('Dec 2, 2026');
+      expect(value('Last seen')).toContain('Dec 13, 2026');
+    });
+
+    it.each(['alert', 'history'])('keeps the rest when the %s cannot be loaded', async (part) => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      const failed = part === 'alert' ? alertRequest() : historyRequest(SortDirection.Asc);
+      fail(failed, 503);
+      await render();
+
+      expect(details()!.textContent).toContain('Some details could not be loaded.');
+      expect(notifications.notice()).toBeNull();
+      expect(photo()).not.toBeNull();
+      expect(value('Text confidence')).toBe('88%');
+    });
+
+    it.each([
+      { accuracyM: 3.24, fixAgeMs: 420, accuracy: '±3.2 m', age: '0.4 s' },
+      // Zero is a good reading, not a missing one.
+      { accuracyM: 0, fixAgeMs: 0, accuracy: '±0 m', age: '0.0 s' },
+      // A detection stored before these fields were kept.
+      { accuracyM: undefined, fixAgeMs: undefined, accuracy: undefined, age: undefined },
+    ])('shows how good the position is: $accuracy, $age', async (gps) => {
+      await vi.advanceTimersByTimeAsync(5_000);
+      const measured = {
+        ...detection('GPS333'),
+        accuracyM: gps.accuracyM,
+        fixAgeMs: gps.fixAgeMs,
+      };
+      feedRequest().flush(page([measured], 'c2'));
+      await render();
+      await openFromList('GPS333');
+      photoRequest('GPS333').flush(measured);
+
+      expect(value('GPS accuracy')).toBe(gps.accuracy);
+      expect(value('GPS reading age')).toBe(gps.age);
+    });
+
+    it('does not call a plate without an alert wanted', async () => {
+      await openFromList('AAA111');
+      photoRequest('AAA111').flush(detection('AAA111'));
+
+      expect(details()!.querySelector('.badge')).toBeNull();
+      http.expectNone((request) => request.url.includes('/alerts/'));
+      expect(value('Description')).toBeUndefined();
+    });
+
+    it('opens from the popup of a pin', async () => {
+      fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
+      await render();
+      fixture.nativeElement.querySelector('.leaflet-popup-content button').click();
+      await render();
+      photoRequest('BBB222').flush(WANTED);
+
+      expect(details()!.querySelector('h2')!.textContent).toBe('BBB222');
+    });
+
+    it('writes the time on the map with the 24-hour clock', async () => {
+      const evening = new Date(2026, 11, 14, 20, 55, 56).toISOString();
+      await vi.advanceTimersByTimeAsync(5_000);
+      feedRequest().flush({
+        ...page([{ ...detection('CCC333'), detectedAt: evening }], 'c2'),
+        devices: [{ ...DEVICE, lastSeenAt: evening }],
+      });
+      await render();
+
+      fixture.nativeElement
+        .querySelector('.map path.vehicle')
+        .dispatchEvent(new Event('mouseover', { bubbles: true }));
+      const tooltips = [...fixture.nativeElement.querySelectorAll('.leaflet-tooltip')];
+      expect(tooltips.map((tooltip) => tooltip.textContent)).toContain(
+        'Device, last seen 20:55:56',
+      );
+
+      fixture.nativeElement.querySelector('[aria-label="Show CCC333 on the map"]').click();
+      await render();
+      const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+      expect(popup.querySelector('p').textContent).toBe('14 Dec 2026, 20:55:56');
+    });
+
+    it('has no photo link in the popup, as the link of the list expires', async () => {
+      fixture.nativeElement.querySelector('[aria-label="Show BBB222 on the map"]').click();
+      await render();
+
+      const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+      expect(popup.querySelector('button').textContent).toBe('Details');
+      expect(popup.querySelector('a')).toBeNull();
+    });
+
+    it('shows the photo from a fresh link, not from the one in the list', async () => {
+      await openFromList('BBB222');
+      expect(details()!.textContent).toContain('Loading the photo');
+      expect(photo()).toBeNull();
+
+      photoRequest('BBB222').flush({ ...WANTED, imageUrl: '/fresh.jpg' });
+      await render();
+
+      expect(photo()!.getAttribute('src')).toBe('/fresh.jpg');
+      expect(photo()!.closest('a')!.getAttribute('href')).toBe('/fresh.jpg');
+    });
+
+    it('says so when the photo does not open, and asks again with Try again', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+      await render();
+
+      photo()!.dispatchEvent(new Event('error'));
+      await render();
+      expect(photo()).toBeNull();
+      expect(details()!.textContent).toContain('Photo not available yet.');
+
+      details()!.querySelector<HTMLButtonElement>('.photo button')!.click();
+      await render();
+      expect(details()!.textContent).toContain('Loading the photo');
+      photoRequest('BBB222').flush({ ...WANTED, imageUrl: '/fresh.jpg' });
+      await render();
+      expect(photo()!.getAttribute('src')).toBe('/fresh.jpg');
+      expect(details()!.textContent).not.toContain('Photo not available yet.');
+    });
+
+    /** Opens a new detection whose plate has these corners, and answers with its photo link. */
+    async function openWithCorners(corners: ImagePoint[] | undefined): Promise<void> {
+      const tracked = { ...detection('CCC333'), corners, imageUrl: '/fresh.jpg' };
+      await vi.advanceTimersByTimeAsync(5_000);
+      feedRequest().flush(page([tracked], 'c2'));
+      await render();
+      await openFromList('CCC333');
+      photoRequest('CCC333').flush(tracked);
+      await render();
+    }
+
+    /** What the browser does when the photo of 1000 x 500 pixels has arrived. */
+    async function photoArrives(): Promise<void> {
+      Object.defineProperty(photo()!, 'naturalWidth', { value: 1000 });
+      Object.defineProperty(photo()!, 'naturalHeight', { value: 500 });
+      photo()!.dispatchEvent(new Event('load'));
+      await render();
+    }
+
+    it('cuts the plate out of the photo and frames it there', async () => {
+      // Tilted: the edges of the box come from different corners.
+      await openWithCorners([
+        { x: 0.4, y: 0.62 },
+        { x: 0.5, y: 0.6 },
+        { x: 0.5, y: 0.66 },
+        { x: 0.4, y: 0.68 },
+      ]);
+      expect(details()!.querySelector('.plate')).toBeNull();
+
+      await photoArrives();
+
+      // 100 pixels wide and 40 high, with a margin of 15 pixels on each side.
+      const plate = details()!.querySelector('.plate')!;
+      const box = plate.getAttribute('viewBox')!.split(' ').map(Number);
+      expect(box.map(Math.round)).toEqual([385, 285, 130, 70]);
+      const image = plate.querySelector('image')!;
+      const attributes = (element: Element, ...names: string[]) =>
+        names.map((name) => element.getAttribute(name));
+      expect(attributes(image, 'href', 'width', 'height')).toEqual(['/fresh.jpg', '1000', '500']);
+
+      const frame = details()!.querySelector('.frame')!;
+      expect(frame.getAttribute('viewBox')).toBe('0 0 1000 500');
+      const rectangle = attributes(frame.querySelector('rect')!, 'x', 'y', 'width', 'height');
+      expect(rectangle.map(Number)).toEqual(box);
+    });
+
+    it.each([
+      ['empty', []],
+      ['missing', undefined],
+    ])('shows only the photo when the corners are %s', async (_, corners) => {
+      await openWithCorners(corners);
+      await photoArrives();
+
+      expect(photo()).not.toBeNull();
+      expect(details()!.querySelector('svg')).toBeNull();
+    });
+
+    it('says so when the detection has no photo link', async () => {
+      await openFromList('AAA111');
+      photoRequest('AAA111').flush(detection('AAA111'));
+      await render();
+
+      expect(details()!.textContent).toContain('Photo not available yet.');
+    });
+
+    it.each<Transient>(['network', 503])('tells about a %s error only once', async (failure) => {
+      await openFromList('BBB222');
+      fail(photoRequest('BBB222'), failure);
+      await render();
+
+      expect(details()!.textContent).toContain('Photo not available yet.');
+      expect(notifications.notice()).toBeNull();
+    });
+
+    it('stays open while the feed goes on, until it is closed', async () => {
+      await openFromList('BBB222');
+      photoRequest('BBB222').flush(WANTED);
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      feedRequest().flush(page([detection('CCC333')], 'c2'));
+      await render();
+      expect(plates()).toEqual(['CCC333', 'BBB222', 'AAA111']);
+      expect(details()!.open).toBe(true);
+
+      details()!.querySelector<HTMLButtonElement>('.close')!.click();
+      await render();
+      expect(details()).toBeNull();
+    });
   });
 
   /** What the browser does when the tab is hidden or shown: changes document.hidden and tells. */

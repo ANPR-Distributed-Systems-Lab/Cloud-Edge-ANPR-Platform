@@ -62,14 +62,23 @@
             [detections]="detections()"
             [selected]="selected()"
             [windowMinutes]="windowMinutes"
+            (details)="opened.set($event)"
           />
         </section>
 
         <section>
           <h2>Detections</h2>
-          <app-detection-table [detections]="detections()" (selected)="selected.set($event)" />
+          <app-detection-table
+            [detections]="detections()"
+            (selected)="selected.set($event)"
+            (details)="opened.set($event)"
+          />
         </section>
       </div>
     }
   </div>
 </section>
+
+@if (opened(); as detection) {
+  <app-detection-details [detection]="detection" (closed)="opened.set(null)" />
+}

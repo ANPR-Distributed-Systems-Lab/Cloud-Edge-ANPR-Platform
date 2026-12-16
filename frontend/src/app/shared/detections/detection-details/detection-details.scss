@@ -1,0 +1,167 @@
+/* Opaque, unlike the panels: the page under the window must not show through the text. */
+dialog {
+  width: min(64rem, 100% - 2rem);
+  max-height: calc(100% - 2rem);
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--app-color-border-strong);
+  background: var(--app-color-page);
+  color: var(--app-color-text);
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* Stays on top while the window scrolls, so Close is always at hand. */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0.75rem 0.5rem 1.5rem;
+  border-bottom: 1px solid var(--app-color-border);
+  background:
+    linear-gradient(var(--app-color-panel-header), var(--app-color-panel-header)),
+    var(--app-color-page);
+}
+
+h2 {
+  margin: 0;
+  color: var(--app-color-brand);
+  font-size: 1.6rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+
+.badge {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--app-color-alert);
+  color: var(--app-color-alert);
+  font-family: var(--app-font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.close {
+  width: 44px;
+  margin-left: auto;
+  padding: 0;
+  border-color: transparent;
+  font-size: 1.5rem;
+  letter-spacing: 0;
+}
+
+.content {
+  display: grid;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+/* The box keeps its height while the photo loads, so the window does not jump. */
+.photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 16rem;
+  border: 1px solid var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+
+  a {
+    position: relative;
+    display: block;
+  }
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 65dvh;
+  }
+
+  /* Covers the photo exactly, so the rectangle is where the plate is. */
+  .frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .frame rect {
+    fill: none;
+    stroke: var(--app-color-accent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .plate {
+    width: min(100%, 20rem);
+    max-height: 8rem;
+    margin: 1rem 0;
+  }
+}
+
+h3 {
+  margin: 1.25rem 0 0;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--app-color-border);
+  color: var(--app-color-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+/* Two values in a row; a description or an ID takes the whole row. */
+dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem 1rem;
+  margin: 0.6rem 0 0;
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  dt {
+    color: var(--app-color-muted);
+    font-family: var(--app-font-display);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+  }
+
+  dd {
+    margin: 0;
+    font-family: var(--app-font-display);
+    font-size: 1.1rem;
+    letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
+  }
+
+  .id {
+    font-size: 0.9rem;
+  }
+}
+
+.incomplete {
+  margin: 1.25rem 0 0;
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}
+
+/* Photo and data side by side when there is room. */
+@media (min-width: 900px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}

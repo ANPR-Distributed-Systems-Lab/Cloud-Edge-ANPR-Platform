@@ -1,5 +1,8 @@
-/* Not encapsulated (see the component): every rule starts with the host selector. */
-app-live-feed-map {
+/*
+ * The look of every map with detections. Not encapsulated, as Leaflet builds its elements outside
+ * the templates: every rule starts with the class of the host.
+ */
+.detection-map {
   display: flex;
   flex-direction: column;
   position: relative;
@@ -213,6 +216,11 @@ app-live-feed-map {
       color: var(--app-color-muted);
     }
 
+    .text-link {
+      display: flex;
+      margin: 0 auto;
+    }
+
     .badge {
       margin-left: 0.5rem;
       padding: 0.1rem 0.4rem;
@@ -221,13 +229,6 @@ app-live-feed-map {
       font-size: 0.75rem;
       letter-spacing: 0.2em;
       text-transform: uppercase;
-    }
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      min-height: 44px;
-      color: var(--app-color-accent);
     }
   }
 
@@ -273,7 +274,7 @@ app-live-feed-map {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  app-live-feed-map .vehicle {
+  .detection-map .vehicle {
     animation: none;
   }
 }

@@ -1,0 +1,414 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import {
+  DetectionResponse,
+  DeviceTrack,
+  provideApi,
+  RadialAnalysisResponse,
+} from '../../../../api/generated/operations';
+import { errorInterceptor } from '../../../../core/error.interceptor';
+import { NotificationService } from '../../../../core/notification.service';
+import { RadialPage } from './radial-page';
+
+const PATH = '/api/v1/detections/radial-analysis';
+
+function detection(plate: string, detectedAt: string): DetectionResponse {
+  return {
+    detectionId: `id-${plate}`,
+    deviceId: 'device-1',
+    plate,
+    detectedAt,
+    position: { lat: 50.2885, lon: 18.6754 },
+    ocrConfidence: 0.9,
+    detectorConfidence: 0.8,
+    alertId: null,
+  };
+}
+
+const TRACK: DeviceTrack = {
+  deviceId: 'device-1',
+  truncated: false,
+  points: [
+    {
+      locationId: 'point-1',
+      position: { lat: 50.287, lon: 18.674 },
+      recordedAt: '2026-12-06T11:59:00Z',
+    },
+    {
+      locationId: 'point-2',
+      position: { lat: 50.2885, lon: 18.6754 },
+      recordedAt: '2026-12-06T12:00:00Z',
+    },
+  ],
+};
+
+function resultOf(detections: DetectionResponse[], truncated = false): RadialAnalysisResponse {
+  return {
+    center: { lat: 50.2885, lon: 18.6754 },
+    radiusMeters: 500,
+    detections,
+    tracks: [TRACK],
+    truncated,
+  };
+}
+
+describe('RadialPage', () => {
+  let fixture: ComponentFixture<RadialPage>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [RadialPage],
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideApi(''),
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(RadialPage);
+    await render();
+    fill('lat', '50.2885');
+    fill('lon', '18.6754');
+    fill('from', '2026-12-06T10:00');
+    fill('to', '2026-12-07T10:00');
+  });
+
+  afterEach(() => http.verify());
+
+  async function render(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return fixture.nativeElement.textContent;
+  }
+
+  function fill(id: string, value: string): void {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(`#${id}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  async function analyze(): Promise<void> {
+    fixture.nativeElement.querySelector('button[type="submit"]').click();
+    await render();
+  }
+
+  /** The one analysis waiting now; fails if there is none or more than one. */
+  function request(): TestRequest {
+    return http.expectOne((sent) => sent.url === PATH);
+  }
+
+  /** How many shapes of a class are drawn on the map. */
+  function drawn(className: string): number {
+    return fixture.nativeElement.querySelectorAll(`.map path.${className}`).length;
+  }
+
+  function valueOf(id: string): string {
+    return fixture.nativeElement.querySelector(`#${id}`).value;
+  }
+
+  /** The outline of the circle on the map, or null when there is none. */
+  function circle(): string | null {
+    return fixture.nativeElement.querySelector('.map path.area')?.getAttribute('d') ?? null;
+  }
+
+  async function click(selector: string, clientX = 0, clientY = 0): Promise<void> {
+    fixture.nativeElement
+      .querySelector(selector)
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, clientX, clientY }));
+    await render();
+  }
+
+  async function answer(result: RadialAnalysisResponse): Promise<void> {
+    request().flush(result);
+    await render();
+  }
+
+  it('asks for the point, the radius and the time range, with a route that fits the limit', async () => {
+    await analyze();
+
+    const sent = request();
+    // Read from the address itself, as the server does, so a wrongly encoded date would show.
+    const params = new URL(sent.request.urlWithParams, 'http://localhost').searchParams;
+    expect(params.get('lat')).toBe('50.2885');
+    expect(params.get('lon')).toBe('18.6754');
+    expect(params.get('radiusMeters')).toBe('500');
+    // The inputs hold the local time, the API takes UTC.
+    expect(params.get('from')).toBe(new Date('2026-12-06T10:00').toISOString());
+    expect(params.get('to')).toBe(new Date('2026-12-07T10:00').toISOString());
+    // 86 400 s in at most 5000 points.
+    expect(params.get('trackIntervalSeconds')).toBe('18');
+    expect(text()).toContain('Loading');
+  });
+
+  it('looks at the last 24 hours unless another range is given', () => {
+    const fresh = TestBed.createComponent(RadialPage);
+    fresh.detectChanges();
+    const time = (id: string) =>
+      Date.parse((fresh.nativeElement.querySelector(`#${id}`) as HTMLInputElement).value);
+
+    expect(time('to') - time('from')).toBe(24 * 60 * 60 * 1000);
+    expect(Math.abs(Date.now() - time('to'))).toBeLessThan(2 * 60 * 1000);
+  });
+
+  it.each([
+    ['lat', '', 'Enter a number from -90 to 90.'],
+    ['lat', '90.1', 'Enter a number from -90 to 90.'],
+    ['lat', '-90.1', 'Enter a number from -90 to 90.'],
+    ['lon', '', 'Enter a number from -180 to 180.'],
+    ['lon', '180.1', 'Enter a number from -180 to 180.'],
+    ['lon', '-180.1', 'Enter a number from -180 to 180.'],
+    ['radius', '', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '24', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '5001', 'Enter a whole number from 25 to 5000.'],
+    ['radius', '50.5', 'Enter a whole number from 25 to 5000.'],
+    ['from', '', 'Enter a date and time.'],
+    ['to', '', 'Enter a date and time.'],
+    ['to', '2026-12-06T10:00', '"To" must be later than "From".'],
+    ['to', '2026-12-13T10:01', 'The time range can be at most 7 days.'],
+  ])('does not ask when %s is "%s"', async (id, value, message) => {
+    fill(id, value);
+    await analyze();
+
+    http.expectNone((sent) => sent.url === PATH);
+    expect(text()).toContain(message);
+  });
+
+  it('takes a range of exactly 7 days', async () => {
+    fill('to', '2026-12-13T10:00');
+    await analyze();
+
+    expect(request().request.params.get('trackIntervalSeconds')).toBe('121');
+  });
+
+  it('lists the detections with the date, newest first', async () => {
+    await analyze();
+    await answer(
+      resultOf([
+        detection('AAA111', '2026-12-06T12:00:00Z'),
+        detection('BBB222', '2026-12-07T08:00:00Z'),
+      ]),
+    );
+
+    expect(text()).toContain('Detections: 2');
+    const rows = [...fixture.nativeElement.querySelectorAll('tbody tr')].map(
+      (row: Element) => row.textContent!,
+    );
+    expect(rows[0]).toContain('BBB222');
+    expect(rows[0]).toContain('Dec 7, 2026');
+    expect(rows[1]).toContain('AAA111');
+    expect(text()).not.toContain('There are more.');
+  });
+
+  it('opens the details of a detection', async () => {
+    // The test DOM has no showModal().
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+
+    fixture.nativeElement.querySelector('[aria-label="Details of AAA111"]').click();
+    await render();
+
+    expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('AAA111');
+    http.match(() => true);
+  });
+
+  it('draws the circle, the route and a pin for each detection', async () => {
+    await analyze();
+    await answer(
+      resultOf([
+        detection('AAA111', '2026-12-06T12:00:00Z'),
+        { ...detection('BBB222', '2026-12-07T08:00:00Z'), alertId: 'alert-1' },
+      ]),
+    );
+
+    expect(drawn('area')).toBe(1);
+    expect(drawn('route')).toBe(1);
+    expect(drawn('pin')).toBe(2);
+    expect(drawn('wanted')).toBe(1);
+    expect(text()).not.toContain('recorded no route');
+  });
+
+  it('takes the point clicked on the map, and asks only after Analyze', async () => {
+    await click('.map', 40, 30);
+
+    // A little to the south east of the centre of Gliwice, where the map starts.
+    expect(valueOf('lat')).toMatch(/^50\.29\d{0,3}$/);
+    expect(valueOf('lon')).toMatch(/^18\.67\d{0,3}$/);
+    http.expectNone((sent) => sent.url === PATH);
+
+    await analyze();
+    expect(request().request.params.get('lat')).toBe(valueOf('lat'));
+  });
+
+  it('draws the chosen circle with the radius of the form, and none when it is wrong', async () => {
+    // The map has no size in the test DOM: only a circle at its centre is drawn.
+    await click('.map');
+    const before = circle();
+    expect(before).not.toBeNull();
+
+    fill('radius', '2000');
+    await render();
+    expect(circle()).not.toBe(before);
+
+    fill('radius', '10');
+    await render();
+    expect(circle()).toBeNull();
+  });
+
+  it.each([
+    ['the radius', () => fill('radius', '100')],
+    ['the time range', () => fill('from', '2026-12-06T11:00')],
+    ['the point', () => click('.map')],
+  ])('removes the result when %s changes, so there is only one circle', async (_, change) => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await change();
+    await render();
+
+    expect(drawn('area')).toBe(1);
+    expect(drawn('route') + drawn('pin')).toBe(0);
+    expect(text()).not.toContain('AAA111');
+  });
+
+  it('drops the analysis in flight when the form changes', async () => {
+    await analyze();
+    const sent = request();
+    fill('radius', '100');
+    await render();
+
+    expect(sent.cancelled).toBe(true);
+    expect(text()).not.toContain('Loading');
+  });
+
+  it('turns one radar over the circle, as large as the circle, and none when it is wrong', async () => {
+    const radars = () => fixture.nativeElement.querySelectorAll('.map .radar');
+    await click('.map');
+    for (const radius of ['500', '1000']) {
+      fill('radius', radius);
+      await render();
+
+      expect(radars().length).toBe(1);
+      // The outline is written as 'M x,y a radius,...'; Leaflet rounds both to whole pixels.
+      const drawnRadius = Number(/a(\d+),/.exec(circle()!)![1]);
+      const difference = parseFloat(radars()[0].style.width) - 2 * drawnRadius;
+      expect(Math.abs(difference)).toBeLessThanOrEqual(2);
+    }
+
+    fill('radius', '10');
+    await render();
+    expect(radars().length).toBe(0);
+  });
+
+  it('keeps the point when a pin is clicked', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await click('.map path.pin');
+
+    expect(fixture.nativeElement.querySelector('.leaflet-popup-content')).not.toBeNull();
+    expect(valueOf('lat')).toBe('50.2885');
+    expect(valueOf('lon')).toBe('18.6754');
+  });
+
+  it('removes the old drawing when a new analysis starts', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await analyze();
+    expect(drawn('route') + drawn('pin')).toBe(0);
+
+    await answer(resultOf([detection('BBB222', '2026-12-06T12:00:00Z')]));
+    expect(drawn('area')).toBe(1);
+    expect(drawn('pin')).toBe(1);
+  });
+
+  it('opens the pin of a plate picked in the list, and its details from there', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    await analyze();
+    await answer(
+      resultOf([
+        detection('AAA111', '2026-12-06T12:00:00Z'),
+        detection('BBB222', '2026-12-07T08:00:00Z'),
+      ]),
+    );
+
+    fixture.nativeElement.querySelector('[aria-label="Show AAA111 on the map"]').click();
+    await render();
+    const popup = fixture.nativeElement.querySelector('.leaflet-popup-content');
+    expect(popup.querySelector('strong').textContent).toBe('AAA111');
+
+    popup.querySelector('button').click();
+    await render();
+    expect(fixture.nativeElement.querySelector('dialog h2').textContent).toBe('AAA111');
+    http.match(() => true);
+  });
+
+  it('says so when the device was not driving, as then no detection proves nothing', async () => {
+    await analyze();
+    await answer({ ...resultOf([]), tracks: [] });
+
+    expect(text()).toContain('The device recorded no route in this time range.');
+    expect(drawn('area')).toBe(1);
+  });
+
+  it('says so when nothing was detected there', async () => {
+    await analyze();
+    await answer(resultOf([]));
+
+    expect(text()).toContain('No detections within 500 m of this point');
+  });
+
+  it('tells that only the newest are shown when there are too many', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')], true));
+
+    expect(text()).toContain('There are more.');
+  });
+
+  it('drops the earlier analysis when a new one starts', async () => {
+    await analyze();
+    const first = request();
+
+    fill('radius', '100');
+    await analyze();
+
+    expect(first.cancelled).toBe(true);
+    expect(request().request.params.get('radiusMeters')).toBe('100');
+  });
+
+  it('does not leave the old result on screen when the new analysis fails', async () => {
+    await analyze();
+    await answer(resultOf([detection('AAA111', '2026-12-06T12:00:00Z')]));
+    await analyze();
+    request().flush({ code: 'INTERNAL_ERROR' }, { status: 500, statusText: 'x' });
+    await render();
+
+    expect(text()).not.toContain('AAA111');
+  });
+
+  it('shows its own message for an error the interceptor does not show', async () => {
+    await analyze();
+    request().flush({ code: 'VALIDATION_FAILED' }, { status: 400, statusText: 'x' });
+    await render();
+
+    expect(text()).toContain('The analysis could not be done.');
+    expect(text()).not.toContain('Loading');
+  });
+
+  it('leaves a server error to the interceptor', async () => {
+    await analyze();
+    request().flush({ code: 'INTERNAL_ERROR' }, { status: 500, statusText: 'x' });
+    await render();
+
+    expect(TestBed.inject(NotificationService).notice()).not.toBeNull();
+    expect(text()).not.toContain('The analysis could not be done.');
+    expect(text()).not.toContain('Loading');
+  });
+});

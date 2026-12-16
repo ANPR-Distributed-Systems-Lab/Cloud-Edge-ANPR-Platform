@@ -1,0 +1,95 @@
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="field">
+    <label for="lat">Latitude</label>
+    <input
+      id="lat"
+      type="number"
+      step="any"
+      placeholder="50.2885"
+      formControlName="lat"
+      [attr.aria-invalid]="form.controls.lat.touched && form.controls.lat.invalid"
+      aria-describedby="lat-error"
+    />
+    <p class="error" id="lat-error">
+      @if (form.controls.lat.touched && form.controls.lat.invalid) {
+        Enter a number from -90 to 90.
+      }
+    </p>
+  </div>
+
+  <div class="field">
+    <label for="lon">Longitude</label>
+    <input
+      id="lon"
+      type="number"
+      step="any"
+      placeholder="18.6754"
+      formControlName="lon"
+      [attr.aria-invalid]="form.controls.lon.touched && form.controls.lon.invalid"
+      aria-describedby="lon-error"
+    />
+    <p class="error" id="lon-error">
+      @if (form.controls.lon.touched && form.controls.lon.invalid) {
+        Enter a number from -180 to 180.
+      }
+    </p>
+  </div>
+
+  <div class="field">
+    <label for="radius">Radius (m)</label>
+    <input
+      id="radius"
+      type="number"
+      formControlName="radiusMeters"
+      [attr.aria-invalid]="form.controls.radiusMeters.touched && form.controls.radiusMeters.invalid"
+      aria-describedby="radius-error"
+    />
+    <p class="error" id="radius-error">
+      @if (form.controls.radiusMeters.touched && form.controls.radiusMeters.invalid) {
+        Enter a whole number from 25 to 5000.
+      }
+    </p>
+  </div>
+
+  <div class="field">
+    <label for="from">From</label>
+    <input
+      id="from"
+      type="datetime-local"
+      formControlName="from"
+      [attr.aria-invalid]="form.controls.from.touched && form.controls.from.invalid"
+      aria-describedby="from-error"
+    />
+    <p class="error" id="from-error">
+      @if (form.controls.from.touched && form.controls.from.invalid) {
+        Enter a date and time.
+      }
+    </p>
+  </div>
+
+  <div class="field">
+    <label for="to">To</label>
+    <input
+      id="to"
+      type="datetime-local"
+      formControlName="to"
+      [attr.aria-invalid]="form.controls.to.touched && form.controls.to.invalid"
+      aria-describedby="to-error"
+    />
+    <p class="error" id="to-error">
+      @if (form.controls.to.touched && form.controls.to.invalid) {
+        Enter a date and time.
+      }
+    </p>
+  </div>
+
+  <button type="submit">Analyze</button>
+
+  @if (form.touched) {
+    @if (form.hasError('order')) {
+      <p class="error range-error">"To" must be later than "From".</p>
+    } @else if (form.hasError('tooLong')) {
+      <p class="error range-error">The time range can be at most 7 days.</p>
+    }
+  }
+</form>

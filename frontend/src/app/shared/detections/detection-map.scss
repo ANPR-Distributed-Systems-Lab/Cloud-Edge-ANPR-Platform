@@ -73,6 +73,11 @@
     border-radius: 50%;
   }
 
+  .line {
+    width: 18px;
+    border-top: 2px dashed var(--app-color-brand);
+  }
+
   .vehicle-dot {
     background: var(--app-color-brand);
     box-shadow: 0 0 0 3px var(--app-color-accent-soft);
@@ -92,6 +97,11 @@
     min-height: 0;
     background: var(--app-color-page);
     font-family: var(--app-font-body);
+  }
+
+  /* A map where a click chooses a point. */
+  .map.picks-point {
+    cursor: crosshair;
   }
 
   /*
@@ -147,13 +157,44 @@
     letter-spacing: 0.1em;
   }
 
-  /* Route of the last minutes: a thin light line, so the pins stay readable on top of it. */
+  /* Route of the device: a thin light line, so the pins stay readable on top of it. */
   .route {
     stroke: var(--app-color-brand);
     stroke-width: 2;
     stroke-opacity: 0.7;
     stroke-dasharray: 6 4;
     fill: none;
+  }
+
+  /* The analyzed circle of View 2. */
+  .area {
+    stroke: var(--app-color-radar);
+    stroke-opacity: 0.6;
+    stroke-width: 1.5;
+    fill: var(--app-color-radar);
+    fill-opacity: 0.05;
+  }
+
+  /* The turning beam and two rings inside the circle. */
+  .radar {
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        closest-side,
+        transparent 33%,
+        var(--radar-ring) 33.5% 34%,
+        transparent 34.5% 66%,
+        var(--radar-ring) 66.5% 67%,
+        transparent 67.5%
+      ),
+      conic-gradient(
+        from var(--radar-angle),
+        transparent 75%,
+        color-mix(in srgb, var(--app-color-radar) 35%, transparent)
+      );
+    animation: radar-sweep 4s linear infinite;
+
+    --radar-ring: color-mix(in srgb, var(--app-color-radar) 25%, transparent);
   }
 
   /* The device: a filled dot with a pulsing ring. */
@@ -273,8 +314,22 @@
   }
 }
 
+/* Registered, as only a typed property can be animated. */
+@property --radar-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes radar-sweep {
+  to {
+    --radar-angle: 360deg;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .detection-map .vehicle {
+  .detection-map .vehicle,
+  .detection-map .radar {
     animation: none;
   }
 }

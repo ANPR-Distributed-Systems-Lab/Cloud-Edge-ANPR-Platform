@@ -18,18 +18,13 @@ import {
 import { AlertResponse, AlertsService } from '../../../../api/generated/operations';
 import { isHandledGlobally } from '../../../../core/http/error-messages';
 import { NotificationService } from '../../../../core/notification.service';
+import { isPlate, normalizePlate } from '../../../../shared/util/plate';
 
-const PLATE_PATTERN = /^[A-Z0-9]{2,10}$/;
 export const MAX_TEXT_LENGTH = 500;
 const ALERT_ALREADY_EXISTS = 'ALERT_ALREADY_EXISTS';
 
-/** People write "sg 810aj"; the API takes SG810AJ. */
-function normalizePlate(plate: string): string {
-  return plate.replace(/\s/g, '').toUpperCase();
-}
-
 function plateFormat(control: AbstractControl<string>): ValidationErrors | null {
-  return PLATE_PATTERN.test(normalizePlate(control.value)) ? null : { format: true };
+  return isPlate(control.value) ? null : { format: true };
 }
 
 /** View 6: adds an alert for a plate (POST /api/v1/alerts). */

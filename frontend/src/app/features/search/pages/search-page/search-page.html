@@ -1,0 +1,77 @@
+<section class="panel">
+  <div class="panel-header">
+    <h1 tabindex="-1">
+      <span class="eyebrow" aria-hidden="true">Where and when a car was seen</span>Plate search
+    </h1>
+  </div>
+
+  <div class="panel-body">
+    <app-search-form (searched)="search($event)" />
+
+    @if (loading()) {
+      <p role="status">Loading…</p>
+    } @else if (error() !== null) {
+      <p class="failure">
+        {{ error() }}
+        <button type="button" (click)="load(pageNumber())">Try again</button>
+      </p>
+    } @else if (result() === null) {
+      <p class="empty">
+        Search by plate, by time or by both. With all fields empty you get the newest detections.
+      </p>
+    }
+
+    @if (result()?.items?.length === 0) {
+      <p class="empty" role="status">No detections match this search.</p>
+    }
+
+    <div class="monitor" [class.with-list]="result()?.items?.length">
+      <section>
+        <h2>Map</h2>
+        <app-search-map
+          [detections]="result()?.items ?? []"
+          [selected]="selected()"
+          (details)="opened.set($event)"
+        />
+      </section>
+
+      @if (result(); as result) {
+        @if (result.items.length > 0) {
+          <section>
+            <h2>Detections: {{ result.page.totalElements }}</h2>
+            <app-detection-table
+              [detections]="result.items"
+              [showDate]="true"
+              (selected)="selected.set($event)"
+              (details)="opened.set($event)"
+            />
+
+            @if (result.page.totalPages > 1) {
+              <nav class="pages" aria-label="Pages of the results">
+                <button
+                  type="button"
+                  [disabled]="pageNumber() === 0"
+                  (click)="load(pageNumber() - 1)"
+                >
+                  Previous
+                </button>
+                <span>Page {{ result.page.page + 1 }} of {{ result.page.totalPages }}</span>
+                <button
+                  type="button"
+                  [disabled]="pageNumber() + 1 >= result.page.totalPages"
+                  (click)="load(pageNumber() + 1)"
+                >
+                  Next
+                </button>
+              </nav>
+            }
+          </section>
+        }
+      }
+    </div>
+  </div>
+</section>
+
+@if (opened(); as detection) {
+  <app-detection-details [detection]="detection" (closed)="opened.set(null)" />
+}

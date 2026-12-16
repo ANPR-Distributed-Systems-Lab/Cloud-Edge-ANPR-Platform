@@ -49,7 +49,7 @@ function timeRange(form: AbstractControl): ValidationErrors | null {
   selector: 'app-radial-form',
   imports: [ReactiveFormsModule],
   templateUrl: './radial-form.html',
-  styleUrl: './radial-form.scss',
+  styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RadialForm {

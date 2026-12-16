@@ -27,6 +27,22 @@
         <ul>
           <li>
             <a
+              routerLink="/search"
+              routerLinkActive="active"
+              #search="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="search.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Plate search
+            </a>
+          </li>
+          <li>
+            <a
               routerLink="/live-feed"
               routerLinkActive="active"
               #liveFeed="routerLinkActive"

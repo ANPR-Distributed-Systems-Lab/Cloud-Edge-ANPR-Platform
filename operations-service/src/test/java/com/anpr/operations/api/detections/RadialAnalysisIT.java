@@ -8,6 +8,7 @@ import com.anpr.operations.internal.devices.DevicePairingService;
 import com.anpr.operations.internal.locations.DeviceLocationService;
 import com.anpr.operations.internal.locations.DeviceLocationService.NewDeviceLocation;
 import com.anpr.operations.shared.storage.ImageUrlSigner;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -22,7 +23,6 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -33,13 +33,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -58,15 +58,20 @@ class RadialAnalysisIT {
     private static final double LON = 21.0122;
     /** About 100 m north of the centre (one degree of latitude is about 111 km). */
     private static final double LAT_100_M_NORTH = LAT + 0.0009;
+    /** About 550 m north of the centre: outside the default 500 m radius, inside its 100 m route margin. */
+    private static final double LAT_550_M_NORTH = LAT + 0.00495;
+    /** About 700 m north of the centre: outside the margin as well. */
+    private static final double LAT_700_M_NORTH = LAT + 0.0063;
     /** About 1 km north of the centre. */
     private static final double LAT_1_KM_NORTH = LAT + 0.009;
-    private static final int LIMIT = 5000;
+    private static final int DETECTION_LIMIT = 5000;
+    private static final int ROUTE_LIMIT = 10_000;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private DevicePairingService pairingService;
     @Autowired private DetectionService detectionService;
     @Autowired private DeviceLocationService locationService;
-    // Real signatures change every second; the contract test needs a stable URL. ImageUrlSignerTest covers signing.
+    // View 2 must sign no photo URL at all: the contract test checks that none is called.
     @MockitoBean private ImageUrlSigner imageUrlSigner;
 
     @Test
@@ -75,7 +80,9 @@ class RadialAnalysisIT {
         UUID device = pairedDevice(account);
         detectionService.store(device, List.of(
                 detection("WA80001", FROM.plusMinutes(1), LAT_100_M_NORTH),
-                detection("WA80002", FROM.plusMinutes(2), LAT_1_KM_NORTH)));
+                detection("WA80002", FROM.plusMinutes(2), LAT_1_KM_NORTH),
+                // The route margin does not apply to detections.
+                detection("WA80003", FROM.plusMinutes(3), LAT_550_M_NORTH)));
 
         mockMvc.perform(radialAnalysis(account, "radiusMeters", "500"))
                 .andExpect(status().isOk())
@@ -111,7 +118,7 @@ class RadialAnalysisIT {
         mockMvc.perform(radialAnalysis(account))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.detections[*].plate", contains("WA80022")))
-                .andExpect(jsonPath("$.tracks[0].points[*].recordedAt", contains("2026-10-30T09:00:00Z")));
+                .andExpect(jsonPath("$.tracks[0].segments[*].points[*].recordedAt", contains("2026-10-30T09:00:00Z")));
     }
 
     @Test
@@ -128,41 +135,69 @@ class RadialAnalysisIT {
     }
 
     @Test
-    void theRouteIsNotClippedToTheRadius() throws Exception {
+    void theRouteIsClippedToTheRadiusWidenedByTheMargin() throws Exception {
         UUID account = UUID.randomUUID();
         UUID device = pairedDevice(account);
         locationService.store(device, List.of(
-                new NewDeviceLocation(UUID.randomUUID(), FROM.plusMinutes(1), LAT, LON, null, null, null),
-                new NewDeviceLocation(UUID.randomUUID(), FROM.plusMinutes(2), LAT_1_KM_NORTH, LON, null, null, null)));
+                location(FROM.plusSeconds(10), LAT),
+                location(FROM.plusSeconds(20), LAT_550_M_NORTH),
+                location(FROM.plusSeconds(30), LAT_700_M_NORTH),
+                location(FROM.plusSeconds(40), LAT_1_KM_NORTH)));
 
         mockMvc.perform(radialAnalysis(account, "radiusMeters", "500"))
-                .andExpect(jsonPath("$.tracks[0].points[*].position.lat", contains(LAT, LAT_1_KM_NORTH)));
+                .andExpect(jsonPath("$.tracks[0].segments[*].points[*].position.lat", contains(LAT, LAT_550_M_NORTH)));
     }
 
     @Test
-    void withTheDefaultIntervalTheRouteHasEveryPoint() throws Exception {
+    void anAccountThatWasNotInTheCircleGetsNoRoute() throws Exception {
+        UUID account = UUID.randomUUID();
+        UUID device = pairedDevice(account);
+        locationService.store(device, List.of(location(FROM.plusSeconds(10), LAT_1_KM_NORTH)));
+
+        mockMvc.perform(radialAnalysis(account, "radiusMeters", "500"))
+                .andExpect(jsonPath("$.tracks", empty()));
+    }
+
+    @Test
+    void belowTheLimitTheRouteHasEveryPoint() throws Exception {
         UUID account = UUID.randomUUID();
         UUID device = pairedDevice(account);
         locate(device, FROM.plusSeconds(1), FROM.plusSeconds(2), FROM.plusSeconds(3));
 
         mockMvc.perform(radialAnalysis(account))
-                .andExpect(jsonPath("$.tracks[0].points[*].recordedAt",
+                .andExpect(jsonPath("$.tracks[0].segments.length()").value(1))
+                .andExpect(jsonPath("$.tracks[0].segments[0].points[*].recordedAt",
                         contains("2026-10-30T09:00:01Z", "2026-10-30T09:00:02Z", "2026-10-30T09:00:03Z")))
-                .andExpect(jsonPath("$.tracks[0].truncated").value(false));
+                .andExpect(jsonPath("$.tracks[0].thinned").value(false));
     }
 
+    /** Exactly 60 s keeps the line, one second more starts a new one. */
     @Test
-    void theRouteKeepsTheFirstPointOfEachWindowCountedFromFrom() throws Exception {
+    void aGapLongerThanAMinuteStartsANewSegment() throws Exception {
         UUID account = UUID.randomUUID();
         UUID device = pairedDevice(account);
-        // One fix per second from 09:00:05 to 09:00:24. Windows of 10 s from 'from' (09:00:05) keep 05 and 15;
-        // windows aligned to full 10 seconds would keep 05, 10 and 20 instead.
-        OffsetDateTime from = FROM.plusSeconds(5);
-        locate(device, IntStream.range(0, 20).mapToObj(from::plusSeconds).toArray(OffsetDateTime[]::new));
+        locate(device, FROM, FROM.plusSeconds(60), FROM.plusSeconds(121));
 
-        mockMvc.perform(radialAnalysis(account, "from", from.toString(), "trackIntervalSeconds", "10"))
-                .andExpect(jsonPath("$.tracks[0].points[*].recordedAt",
-                        contains("2026-10-30T09:00:05Z", "2026-10-30T09:00:15Z")));
+        mockMvc.perform(radialAnalysis(account))
+                .andExpect(jsonPath("$.tracks[0].segments[0].points[*].recordedAt",
+                        contains("2026-10-30T09:00:00Z", "2026-10-30T09:01:00Z")))
+                .andExpect(jsonPath("$.tracks[0].segments[1].points[*].recordedAt",
+                        contains("2026-10-30T09:02:01Z")));
+    }
+
+    /** The device drives away and comes back after 90 s; outside it kept recording every 30 s. */
+    @Test
+    void leavingTheCircleStartsANewSegment() throws Exception {
+        UUID account = UUID.randomUUID();
+        UUID device = pairedDevice(account);
+        locationService.store(device, List.of(
+                location(FROM, LAT),
+                location(FROM.plusSeconds(30), LAT_1_KM_NORTH),
+                location(FROM.plusSeconds(60), LAT_1_KM_NORTH),
+                location(FROM.plusSeconds(90), LAT)));
+
+        mockMvc.perform(radialAnalysis(account))
+                .andExpect(jsonPath("$.tracks[0].segments.length()").value(2));
     }
 
     @Test
@@ -175,7 +210,7 @@ class RadialAnalysisIT {
 
         mockMvc.perform(radialAnalysis(account))
                 .andExpect(jsonPath("$.tracks.length()").value(2))
-                .andExpect(jsonPath("$.tracks[*].points[0].recordedAt",
+                .andExpect(jsonPath("$.tracks[*].segments[0].points[0].recordedAt",
                         containsInAnyOrder("2026-10-30T09:01:00Z", "2026-10-30T09:02:00Z")));
     }
 
@@ -188,31 +223,62 @@ class RadialAnalysisIT {
                 .andExpect(jsonPath("$.truncated").value(false));
     }
 
-    /** The limits are counted by the database: detections overall, route points per device. */
+    /** The database counts the limit: one row more than it would return every row. */
     @Test
-    void aboveTheLimitsTheMostRecentAreKeptAndMarkedTruncated() throws Exception {
+    void aboveTheDetectionLimitTheMostRecentAreKeptAndMarkedTruncated() throws Exception {
         UUID account = UUID.randomUUID();
-        UUID otherDevice = pairedDevice(account);
-        locate(otherDevice, FROM.plusMinutes(1));
-        UUID device = replace(otherDevice, account);
+        UUID device = pairedDevice(account);
         // Two above the limit: the service asks for one more than the limit, so with only one extra the database
         // would return every row and the choice of the most recent ones would not be tested.
-        int stored = LIMIT + 2;
-        detectionService.store(device, IntStream.range(0, stored)
+        detectionService.store(device, IntStream.range(0, DETECTION_LIMIT + 2)
                 .mapToObj(i -> detection("WA80041", FROM.plusSeconds(i), LAT)).toList());
-        locate(device, IntStream.range(0, stored).mapToObj(FROM::plusSeconds).toArray(OffsetDateTime[]::new));
 
         // 5002 seconds are longer than the default hour.
         mockMvc.perform(radialAnalysis(account, "to", FROM.plusHours(2).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.truncated").value(true))
-                .andExpect(jsonPath("$.detections.length()").value(LIMIT))
-                .andExpect(jsonPath("$.detections[0].detectedAt").value("2026-10-30T09:00:02Z"))
-                .andExpect(jsonPath("$.tracks[?(@.deviceId == '%s')].truncated".formatted(device)).value(true))
-                .andExpect(jsonPath("$.tracks[?(@.deviceId == '%s')].points.length()".formatted(device)).value(LIMIT))
-                .andExpect(jsonPath("$.tracks[?(@.deviceId == '%s')].points[0].recordedAt".formatted(device))
-                        .value("2026-10-30T09:00:02Z"))
-                .andExpect(jsonPath("$.tracks[?(@.deviceId == '%s')].truncated".formatted(otherDevice)).value(false));
+                .andExpect(jsonPath("$.detections.length()").value(DETECTION_LIMIT))
+                .andExpect(jsonPath("$.detections[0].detectedAt").value("2026-10-30T09:00:02Z"));
+    }
+
+    /**
+     * Two passes of 6000 points, 50 s apart, an hour between them: 12000 points. Thinning leaves gaps of 100 s,
+     * which counted after it would split the passes, so the segments must stay two. The formula keeps exactly the
+     * limit; the first points of both passes fall between its shares and are kept on top of it.
+     */
+    @Test
+    void aboveTheRouteLimitThePointsAreThinnedOverTheWholeRangeAndThePassesStay() throws Exception {
+        UUID account = UUID.randomUUID();
+        UUID otherDevice = pairedDevice(account);
+        locate(otherDevice, FROM.plusMinutes(1));
+        UUID device = replace(otherDevice, account);
+        int perPass = 6000;
+        OffsetDateTime secondPass = FROM.plusSeconds(50L * perPass).plusHours(1);
+        locate(device, IntStream.range(0, 2 * perPass)
+                .mapToObj(i -> (i < perPass ? FROM : secondPass).plusSeconds(50L * (i % perPass)))
+                .toArray(OffsetDateTime[]::new));
+        String route = "$.tracks[?(@.deviceId == '%s')]".formatted(device);
+
+        String body = mockMvc.perform(radialAnalysis(account, "to", FROM.plusDays(7).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(route + ".thinned").value(true))
+                .andExpect(jsonPath(route + ".segments.length()").value(2))
+                .andExpect(jsonPath(route + ".segments[0].points[0].recordedAt").value("2026-10-30T09:00:00Z"))
+                .andExpect(jsonPath(route + ".segments[1].points[0].recordedAt")
+                        .value(secondPass.toInstant().toString()))
+                .andExpect(jsonPath(route + ".segments[1].points[-1:].recordedAt")
+                        .value(secondPass.plusSeconds(50L * (perPass - 1)).toInstant().toString()))
+                .andExpect(jsonPath("$.tracks[?(@.deviceId == '%s')].thinned".formatted(otherDevice)).value(false))
+                .andReturn().getResponse().getContentAsString();
+
+        List<String> points = JsonPath.read(body, route + ".segments[*].points[*].locationId");
+        assertThat(points).hasSize(ROUTE_LIMIT + 2);
+    }
+
+    @Test
+    void aRadiusOfFiftyKilometresIsAccepted() throws Exception {
+        mockMvc.perform(radialAnalysis(UUID.randomUUID(), "radiusMeters", "50000"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -243,11 +309,9 @@ class RadialAnalysisIT {
     @ParameterizedTest
     @CsvSource({
             "radiusMeters, 24",
-            "radiusMeters, 5001",
+            "radiusMeters, 50001",
             "lat, 90.1",
             "lon, -180.1",
-            "trackIntervalSeconds, 0",
-            "trackIntervalSeconds, 181",
             "from, yesterday"})
     void aParameterOutsideTheContractReturns400(String name, String value) throws Exception {
         mockMvc.perform(radialAnalysis(UUID.randomUUID(), name, value))
@@ -266,7 +330,6 @@ class RadialAnalysisIT {
 
     @Test
     void responseHasTheShapeOfTheContract() throws Exception {
-        when(imageUrlSigner.urlOf(anyString())).thenAnswer(call -> URI.create("https://images.test/" + call.getArgument(0)));
         UUID account = UUID.fromString("5e1c0000-0000-4000-8000-000000000021");
         UUID device = UUID.fromString("5e1c0000-0000-4000-8000-000000000022");
         pairingService.pair(device, account, 1);
@@ -283,6 +346,7 @@ class RadialAnalysisIT {
         mockMvc.perform(radialAnalysis(account))
                 .andExpect(status().isOk())
                 .andExpect(content().json(resource("detections/radial-analysis-response.json"), JsonCompareMode.STRICT));
+        verifyNoInteractions(imageUrlSigner);
     }
 
     /**
@@ -317,8 +381,11 @@ class RadialAnalysisIT {
     }
 
     private void locate(UUID device, OffsetDateTime... times) {
-        locationService.store(device, Arrays.stream(times)
-                .map(time -> new NewDeviceLocation(UUID.randomUUID(), time, LAT, LON, null, null, null)).toList());
+        locationService.store(device, Arrays.stream(times).map(time -> location(time, LAT)).toList());
+    }
+
+    private static NewDeviceLocation location(OffsetDateTime time, double lat) {
+        return new NewDeviceLocation(UUID.randomUUID(), time, lat, LON, null, null, null);
     }
 
     private static NewDetection detection(String plate, OffsetDateTime detectedAt, double lat) {

@@ -38,9 +38,8 @@ public class DetectionsController implements DetectionsApi {
     /** View 2. */
     @Override
     public ResponseEntity<RadialAnalysisResponse> analyzeRadius(Double lat, Double lon, Integer radiusMeters,
-                                                                OffsetDateTime from, OffsetDateTime to,
-                                                                Integer trackIntervalSeconds) {
-        return facade.radialAnalysis(lat, lon, radiusMeters, from, to, trackIntervalSeconds);
+                                                                OffsetDateTime from, OffsetDateTime to) {
+        return facade.radialAnalysis(lat, lon, radiusMeters, from, to);
     }
 
     /** View 3. */

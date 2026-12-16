@@ -53,33 +53,43 @@ public interface DeviceLocationRepository extends JpaRepository<DeviceLocation, 
     List<LocationPoint> findTrack(UUID accountId, UUID deviceId, OffsetDateTime since);
 
     /**
-     * View 2: routes of every device of the account in the range, oldest point first per device. The range is split
-     * into windows of intervalSeconds starting at 'from', and the first fix of each window is kept; of those, at most
-     * 'limit' most recent per device. Coordinates are extracted last, only for the points that are returned.
-     * The window is computed once as a column: each use of a named parameter is bound separately, so repeating the
-     * date_bin expression in DISTINCT ON and ORDER BY would not count as the same expression in PostgreSQL.
+     * View 2: routes of every device of the account inside the circle in the range, oldest point first per device.
+     * <ul>
+     *   <li>inside: a point starts a segment when the previous one inside is more than gapSeconds older.
+     *   Leaving the circle needs no rule of its own: the points outside are filtered out, which leaves a gap.</li>
+     *   <li>numbered: segments and positions are counted on all points, before thinning; counted after it,
+     *   the gaps left by thinning would split every pass into single points.</li>
+     *   <li>Thinning: of 'total' points, the one that starts a new share of total / limit is kept, which leaves
+     *   exactly 'limit' points evenly over the range, and every point when total &lt;= limit. The first point of
+     *   each segment is kept as well, so that no pass disappears.</li>
+     * </ul>
+     * location_id orders points recorded at the same time, so the result never changes between calls.
      */
     @Query(value = """
-            WITH windowed AS (
+            WITH inside AS (
                 SELECT device_id, location_id, recorded_at, position, accuracy_m, speed_mps, heading_deg,
-                       date_bin(make_interval(secs => :intervalSeconds), recorded_at, :from) AS time_window
+                       coalesce(recorded_at - lag(recorded_at) OVER route > make_interval(secs => :gapSeconds), true)
+                           AS starts_segment
                 FROM device_locations
                 WHERE account_id = :accountId AND recorded_at >= :from AND recorded_at < :to
-            ), thinned AS (
-                SELECT DISTINCT ON (device_id, time_window) device_id, location_id, recorded_at, position, accuracy_m,
-                       speed_mps, heading_deg
-                FROM windowed
-                ORDER BY device_id, time_window, recorded_at
-            ), ranked AS (
-                SELECT thinned.*, row_number() OVER (PARTITION BY device_id ORDER BY recorded_at DESC) AS rn
-                FROM thinned
+                  AND ST_DWithin(position, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radiusMeters)
+                WINDOW route AS (PARTITION BY device_id ORDER BY recorded_at, location_id)
+            ), numbered AS (
+                SELECT inside.*,
+                       count(*) FILTER (WHERE starts_segment) OVER route AS segment,
+                       row_number() OVER route AS rn,
+                       count(*) OVER (PARTITION BY device_id) AS total
+                FROM inside
+                WINDOW route AS (PARTITION BY device_id ORDER BY recorded_at, location_id)
             )
             SELECT device_id AS "deviceId", location_id AS "locationId", recorded_at AS "recordedAt",
                    ST_Y(position::geometry) AS "lat", ST_X(position::geometry) AS "lon",
-                   accuracy_m AS "accuracyM", speed_mps AS "speedMps", heading_deg AS "headingDeg"
-            FROM ranked
-            WHERE rn <= :limit
-            ORDER BY device_id, recorded_at
+                   accuracy_m AS "accuracyM", speed_mps AS "speedMps", heading_deg AS "headingDeg",
+                   segment AS "segment", total > :limit AS "thinned"
+            FROM numbered
+            WHERE starts_segment OR rn * :limit / total <> (rn - 1) * :limit / total
+            ORDER BY device_id, recorded_at, location_id
             """, nativeQuery = true)
-    List<DevicePoint> findTracks(UUID accountId, OffsetDateTime from, OffsetDateTime to, int intervalSeconds, int limit);
+    List<DevicePoint> findTracks(UUID accountId, double lat, double lon, int radiusMeters, OffsetDateTime from,
+                                 OffsetDateTime to, int gapSeconds, int limit);
 }

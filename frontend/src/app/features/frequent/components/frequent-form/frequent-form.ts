@@ -10,13 +10,16 @@ import {
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 const DEFAULT_DAYS = 30;
-// The limit of the API (D29).
+// The limits of the API (D29).
 const MAX_RANGE_MS = 90 * DAY_MS;
+const MIN_ENCOUNTERS = 1;
+const MAX_ENCOUNTERS = 1000;
 
-/** The time range to rank the plates in, in ISO format. */
+/** The time range to rank the plates in, in ISO format, and the fewest encounters a plate needs. */
 export interface FrequentQuery {
   from: string;
   to: string;
+  minEncounters: number;
 }
 
 /** The value of a datetime-local input: the local time without a zone, up to the minute. */
@@ -35,6 +38,8 @@ export function defaultQuery(): FrequentQuery {
   return {
     from: new Date(to - DEFAULT_DAYS * DAY_MS).toISOString(),
     to: new Date(to).toISOString(),
+    // Every plate, as the API lists by default.
+    minEncounters: MIN_ENCOUNTERS,
   };
 }
 
@@ -66,13 +71,20 @@ export class FrequentForm implements OnInit {
     {
       from: ['', Validators.required],
       to: ['', Validators.required],
+      // An emptied number input gives null.
+      minEncounters: this.fb.control<number | null>(MIN_ENCOUNTERS, [
+        Validators.required,
+        Validators.min(MIN_ENCOUNTERS),
+        Validators.max(MAX_ENCOUNTERS),
+        Validators.pattern(/^\d+$/),
+      ]),
     },
     { validators: timeRange },
   );
 
   ngOnInit(): void {
-    const { from, to } = this.initial();
-    this.form.setValue({ from: toInputValue(from), to: toInputValue(to) });
+    const { from, to, minEncounters } = this.initial();
+    this.form.setValue({ from: toInputValue(from), to: toInputValue(to), minEncounters });
   }
 
   protected submit(): void {
@@ -80,7 +92,12 @@ export class FrequentForm implements OnInit {
     if (this.form.invalid) {
       return;
     }
-    const { from, to } = this.form.getRawValue();
-    this.searched.emit({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+    const { from, to, minEncounters } = this.form.getRawValue();
+    this.searched.emit({
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+      // Valid, so the number is there.
+      minEncounters: minEncounters!,
+    });
   }
 }

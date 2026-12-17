@@ -133,6 +133,7 @@ describe('FrequentPage', () => {
       page: '0',
       size: '20',
       sort: 'ENCOUNTERS',
+      minEncounters: '1',
     });
   });
 
@@ -201,6 +202,7 @@ describe('FrequentPage', () => {
       page: '1',
       size: '20',
       sort: 'DAYS',
+      minEncounters: '1',
     });
   });
 
@@ -216,7 +218,36 @@ describe('FrequentPage', () => {
       page: '0',
       size: '20',
       sort: 'ENCOUNTERS',
+      minEncounters: '1',
     });
+  });
+
+  it('sends the fewest encounters asked for from the first page and keeps it on the next', async () => {
+    await answer(pageOf([plate('WA10234')], 0, 3));
+    await click('Next');
+    await answer(pageOf([plate('SG4821K')], 1, 3));
+
+    fill('min-encounters', '3');
+    await click('Show');
+    const filtered = request();
+    expect(sentParams(filtered)['minEncounters']).toBe('3');
+    expect(sentParams(filtered)['page']).toBe('0');
+    filtered.flush(pageOf([plate('WA10234')], 0, 3));
+    await render();
+
+    // Changed but not shown yet: the pages keep the number of the list.
+    fill('min-encounters', '5');
+    await click('Next');
+    expect(sentParams(request())['minEncounters']).toBe('3');
+  });
+
+  it.each(['0', '1001', '2.5', ''])('sends nothing for %j encounters', async (value) => {
+    await answer(pageOf([plate('WA10234')]));
+
+    fill('min-encounters', value);
+    await click('Show');
+    expect(text()).toContain('Enter a whole number from 1 to 1000.');
+    http.expectNone((sent) => sent.url === PATH);
   });
 
   it('sends nothing while "To" is not after "From" or the range is over 90 days', async () => {

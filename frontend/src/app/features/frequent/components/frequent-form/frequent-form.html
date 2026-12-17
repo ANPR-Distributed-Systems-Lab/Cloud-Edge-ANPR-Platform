@@ -31,6 +31,24 @@
     </p>
   </div>
 
+  <div class="field">
+    <label for="min-encounters">Min. encounters</label>
+    <input
+      id="min-encounters"
+      type="number"
+      formControlName="minEncounters"
+      [attr.aria-invalid]="
+        form.controls.minEncounters.touched && form.controls.minEncounters.invalid
+      "
+      aria-describedby="min-encounters-error"
+    />
+    <p class="error" id="min-encounters-error">
+      @if (form.controls.minEncounters.touched && form.controls.minEncounters.invalid) {
+        Enter a whole number from 1 to 1000.
+      }
+    </p>
+  </div>
+
   <button type="submit">Show</button>
 
   @if (form.touched) {

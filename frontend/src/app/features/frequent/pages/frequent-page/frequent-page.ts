@@ -83,7 +83,14 @@ export class FrequentPage {
     this.loading.set(true);
 
     this.request = this.detectionsService
-      .findFrequentPlates(this.query().from, this.query().to, pageNumber, PAGE_SIZE, this.sort())
+      .findFrequentPlates(
+        this.query().from,
+        this.query().to,
+        pageNumber,
+        PAGE_SIZE,
+        this.sort(),
+        this.query().minEncounters,
+      )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {

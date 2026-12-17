@@ -131,7 +131,7 @@ paths:
       summary: View 7 - Plates met most often in a time range
       description: |
         View 7 (D29, not on the diagram). Plates of the caller's account ranked by how often the device met them.
-        An encounter is a run of detections of one plate with no gap longer than 10 minutes, so a car standing
+        An encounter is a run of detections of one plate with no gap longer than 60 minutes, so a car standing
         next to the device in a jam or on a car park counts once, not once per frame. days counts the calendar days
         (Europe/Warsaw) with at least one detection. Detections with ocrConfidence below 0.8 are left out, so a
         misread does not show up as another car. The gap, the time zone and the threshold are settings of the service.
@@ -603,7 +603,7 @@ components:
           format: uuid
           nullable: true
           description: Alert of this plate in the account, null when there is none (D14)
-        encounters: { type: integer, description: 'Runs of detections with no gap longer than 10 minutes' }
+        encounters: { type: integer, description: 'Runs of detections with no gap longer than 60 minutes' }
         days: { type: integer, description: 'Calendar days (Europe/Warsaw) with at least one detection' }
         detections: { type: integer, description: 'All detections counted, for comparison with encounters' }
         firstSeenAt: { type: string, format: date-time, description: 'First detection in the time range' }

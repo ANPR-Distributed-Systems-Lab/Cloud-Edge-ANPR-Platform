@@ -49,7 +49,7 @@ class DetectionServiceFrequencyTest {
     private static final UUID ALERT = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final OffsetDateTime FROM = OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC);
     private static final FrequentPlatesProperties SETTINGS =
-            new FrequentPlatesProperties(Duration.ofMinutes(10), ZoneId.of("Europe/Warsaw"), 0.8);
+            new FrequentPlatesProperties(Duration.ofHours(1), ZoneId.of("Europe/Warsaw"), 0.8);
 
     @Mock private DetectionRepository repository;
     @Mock private DevicePairingService pairingService;
@@ -82,7 +82,7 @@ class DetectionServiceFrequencyTest {
 
         service.plateFrequencies(ninetyDays, PlateFrequencyOrder.LAST_SEEN, PageRequest.of(2, 25));
 
-        verify(repository).findPlateFrequencies(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 600, "Europe/Warsaw",
+        verify(repository).findPlateFrequencies(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 3600, "Europe/Warsaw",
                 "LAST_SEEN", 25, 50);
         verify(repository).countFrequentPlates(ACCOUNT, FROM, FROM.plusDays(90), 0.8);
     }

@@ -48,11 +48,11 @@ class FrequentPlatesIT {
     @Autowired private DetectionService detectionService;
 
     @Test
-    void aGapOfTenMinutesKeepsOneEncounterAndALongerGapStartsAnother() throws Exception {
+    void aGapOfAnHourKeepsOneEncounterAndALongerGapStartsAnother() throws Exception {
         UUID account = UUID.randomUUID();
-        store(account, detection("WA10001", T0), detection("WA10001", T0.plusMinutes(10)),
-                detection("WA10001", T0.plusMinutes(20)),
-                detection("WA10002", T0), detection("WA10002", T0.plusMinutes(10).plusSeconds(1)));
+        store(account, detection("WA10001", T0), detection("WA10001", T0.plusHours(1)),
+                detection("WA10001", T0.plusHours(2)),
+                detection("WA10002", T0), detection("WA10002", T0.plusHours(1).plusSeconds(1)));
 
         mockMvc.perform(frequentPlates(account))
                 .andExpect(status().isOk())
@@ -115,7 +115,7 @@ class FrequentPlatesIT {
         UUID account = UUID.randomUUID();
         store(account,
                 // 3 encounters on 1 day, last seen first of all.
-                detection("KR50001", T0), detection("KR50001", T0.plusHours(1)), detection("KR50001", T0.plusHours(2)),
+                detection("KR50001", T0), detection("KR50001", T0.plusHours(2)), detection("KR50001", T0.plusHours(4)),
                 // 2 encounters on 2 days.
                 detection("WA50002", T0), detection("WA50002", T0.plusDays(1)),
                 // 1 encounter on 1 day, last seen last of all.

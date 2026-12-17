@@ -37,7 +37,7 @@ app:
       image-url-validity: 15m
   frequent-plates:
     # A longer gap between two detections of one plate starts a new encounter (View 7, D29).
-    encounter-gap: 10m
+    encounter-gap: 60m
     # Calendar days of View 7 are counted in this zone, the zone of the users.
     time-zone: Europe/Warsaw
     # Misreads below it would show up as other cars.

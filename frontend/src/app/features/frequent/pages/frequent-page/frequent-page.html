@@ -47,7 +47,13 @@
                     @if (plate.alertId) {
                       <span class="badge">Wanted</span>
                     }
-                    <span class="plate">{{ plate.plate }}</span>
+                    <!-- The detections of the plate in the range shown, in the plate search (View 1). -->
+                    <a
+                      class="plate"
+                      routerLink="/search"
+                      [queryParams]="{ plate: plate.plate, from: query().from, to: query().to }"
+                      >{{ plate.plate }}</a
+                    >
                   </th>
                   <td class="number">{{ plate.encounters }}</td>
                   <td class="number">{{ plate.days }}</td>

@@ -73,10 +73,22 @@ thead th {
   }
 }
 
+/* A link to the detections of the plate; it still reads as the plate. */
 .plate {
+  color: inherit;
   font-family: var(--app-font-display);
   font-size: 1.05rem;
   letter-spacing: 0.12em;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--app-color-accent);
+    outline-offset: 2px;
+  }
 }
 
 /* Keeps the dates apart from the counts on their left. */

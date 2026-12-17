@@ -7,6 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { FrequentPlate, FrequentPlatePage, provideApi } from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
 import { APP_LOCALE } from '../../../../core/locale';
@@ -51,6 +52,7 @@ describe('FrequentPage', () => {
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
         provideApi(''),
+        provideRouter([]),
         { provide: LOCALE_ID, useValue: APP_LOCALE },
       ],
     });
@@ -240,6 +242,22 @@ describe('FrequentPage', () => {
     expect(pagesText()).toContain('Plates 1–1 of 1 · Page 1 of 1');
     expect(button('Previous').disabled).toBe(true);
     expect(button('Next').disabled).toBe(true);
+  });
+
+  it('links each plate to its detections in the range shown', async () => {
+    await answer(pageOf([plate('WA10234')]));
+    // Typed but not shown yet: the link keeps the range of the list.
+    fill('from', '2026-12-01T10:00');
+    await render();
+
+    const link: HTMLAnchorElement = fixture.nativeElement.querySelector('tbody a.plate');
+    const target = new URL(link.href);
+    expect(target.pathname).toBe('/search');
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      plate: 'WA10234',
+      from: '2026-11-17T12:00:00.000Z',
+      to: '2026-12-17T12:00:00.000Z',
+    });
   });
 
   it('says so when no plate was detected', async () => {

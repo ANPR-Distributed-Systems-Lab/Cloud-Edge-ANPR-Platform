@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
   DetectionsService,
@@ -23,7 +24,7 @@ const DATE_FORMAT = 'd MMM y, HH:mm';
 /** View 7: the plates met most often in a time range (GET /detections/frequent-plates). */
 @Component({
   selector: 'app-frequent-page',
-  imports: [DatePipe, FrequentForm],
+  imports: [DatePipe, FrequentForm, RouterLink],
   templateUrl: './frequent-page.html',
   styleUrl: './frequent-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,9 +34,9 @@ export class FrequentPage {
   private readonly notifications = inject(NotificationService);
   private readonly destroyRef = inject(DestroyRef);
   private request?: Subscription;
-  /** The range shown: its pages and sorting must not depend on later changes in the form. */
-  private query: FrequentQuery = defaultQuery();
 
+  /** The range shown: pages, sorting and links must not follow later changes in the form. */
+  protected readonly query = signal<FrequentQuery>(defaultQuery());
   protected readonly SortField = FrequentPlateSortField;
   protected readonly DATE_FORMAT = DATE_FORMAT;
   protected readonly result = signal<FrequentPlatePage | null>(null);
@@ -50,7 +51,7 @@ export class FrequentPage {
   }
 
   protected search(query: FrequentQuery): void {
-    this.query = query;
+    this.query.set(query);
     this.result.set(null);
     this.load(0);
   }
@@ -80,7 +81,7 @@ export class FrequentPage {
     this.loading.set(true);
 
     this.request = this.detectionsService
-      .findFrequentPlates(this.query.from, this.query.to, pageNumber, PAGE_SIZE, this.sort())
+      .findFrequentPlates(this.query().from, this.query().to, pageNumber, PAGE_SIZE, this.sort())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {

@@ -1,5 +1,13 @@
 import { HttpContext } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -33,6 +41,16 @@ export interface SearchQuery {
   to?: string;
 }
 
+/** The value of a datetime-local input: the local time without a zone, up to the minute. */
+function toInputValue(iso: string | undefined): string {
+  if (iso === undefined) {
+    return '';
+  }
+  const date = new Date(iso);
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 16);
+}
+
 function optionalPlate(control: AbstractControl<string>): ValidationErrors | null {
   return normalizePlate(control.value) === '' || isPlate(control.value) ? null : { format: true };
 }
@@ -51,10 +69,12 @@ function timeOrder(form: AbstractControl): ValidationErrors | null {
   styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SearchForm {
+export class SearchForm implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly detectionsService = inject(DetectionsService);
 
+  /** What the form shows when it opens, e.g. a search linked from another view. */
+  readonly initial = input<SearchQuery | null>(null);
   readonly searched = output<SearchQuery>();
 
   protected readonly form = this.fb.group(
@@ -73,6 +93,17 @@ export class SearchForm {
     ),
     { initialValue: [] },
   );
+
+  ngOnInit(): void {
+    const initial = this.initial();
+    if (initial !== null) {
+      this.form.setValue({
+        plate: initial.plate ?? '',
+        from: toInputValue(initial.from),
+        to: toInputValue(initial.to),
+      });
+    }
+  }
 
   private suggest(prefix: string): Observable<string[]> {
     return this.detectionsService.suggestPlates(prefix, MAX_SUGGESTIONS, 'body', false, QUIET).pipe(

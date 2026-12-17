@@ -1,0 +1,280 @@
+import { formatDate } from '@angular/common';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  TestRequest,
+} from '@angular/common/http/testing';
+import { LOCALE_ID } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FrequentPlate, FrequentPlatePage, provideApi } from '../../../../api/generated/operations';
+import { errorInterceptor } from '../../../../core/error.interceptor';
+import { APP_LOCALE } from '../../../../core/locale';
+import { NotificationService } from '../../../../core/notification.service';
+import { FrequentPage } from './frequent-page';
+
+const PATH = '/api/v1/detections/frequent-plates';
+// On a whole minute, so the form shows exactly this time.
+const NOW = new Date('2026-12-17T12:00:00Z');
+
+function plate(name: string, alertId: string | null = null): FrequentPlate {
+  return {
+    plate: name,
+    alertId,
+    encounters: 12,
+    days: 9,
+    detections: 57,
+    firstSeenAt: '2026-11-03T07:42:00Z',
+    lastSeenAt: '2026-12-02T08:11:00Z',
+  };
+}
+
+function pageOf(plates: FrequentPlate[], page = 0, totalPages = 1): FrequentPlatePage {
+  return { items: plates, page: { page, size: 20, totalElements: 120, totalPages } };
+}
+
+/** A datetime-local value in ISO, as the browser of the test reads it. */
+function iso(local: string): string {
+  return new Date(local).toISOString();
+}
+
+describe('FrequentPage', () => {
+  let fixture: ComponentFixture<FrequentPage>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    TestBed.configureTestingModule({
+      imports: [FrequentPage],
+      providers: [
+        provideHttpClient(withInterceptors([errorInterceptor])),
+        provideHttpClientTesting(),
+        provideApi(''),
+        { provide: LOCALE_ID, useValue: APP_LOCALE },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(FrequentPage);
+    await render();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
+
+  async function render(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function text(): string {
+    return fixture.nativeElement.textContent;
+  }
+
+  function fill(id: string, value: string): void {
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(`#${id}`);
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+
+  function button(name: string): HTMLButtonElement {
+    const buttons: HTMLButtonElement[] = [...fixture.nativeElement.querySelectorAll('button')];
+    return buttons.find((candidate) => candidate.textContent!.trim() === name)!;
+  }
+
+  async function click(name: string): Promise<void> {
+    button(name).click();
+    await render();
+  }
+
+  /** The text of the page bar, with its line breaks as single spaces. */
+  function pagesText(): string {
+    return fixture.nativeElement.querySelector('.pages').textContent.replace(/\s+/g, ' ');
+  }
+
+  /** The one request waiting now; fails if there is none or more than one. */
+  function request(): TestRequest {
+    return http.expectOne((sent) => sent.url === PATH);
+  }
+
+  /** The query as the server reads it, so a wrongly encoded date would show. */
+  function sentParams(sent: TestRequest): Record<string, string> {
+    const address = new URL(sent.request.urlWithParams, 'http://localhost');
+    return Object.fromEntries(address.searchParams);
+  }
+
+  async function answer(result: FrequentPlatePage): Promise<void> {
+    request().flush(result);
+    await render();
+  }
+
+  function plates(): string[] {
+    const cells: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('tbody .plate')];
+    return cells.map((cell) => cell.textContent!.trim());
+  }
+
+  function sorting(name: string): string | null {
+    const headers: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('thead th')];
+    return headers.find((header) => header.textContent!.trim() === name)!.getAttribute('aria-sort');
+  }
+
+  it('opens with the last 30 days, the most encounters first', () => {
+    expect(sentParams(request())).toEqual({
+      from: '2026-11-17T12:00:00.000Z',
+      to: '2026-12-17T12:00:00.000Z',
+      page: '0',
+      size: '20',
+      sort: 'ENCOUNTERS',
+    });
+  });
+
+  it('shows each plate with its counts, its dates and the mark of a wanted one', async () => {
+    await answer(pageOf([plate('WA10234', 'alert-1'), plate('SG4821K')]));
+
+    expect(plates()).toEqual(['WA10234', 'SG4821K']);
+    const rows: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('tbody tr')];
+    expect(rows.map((row) => row.classList.contains('wanted'))).toEqual([true, false]);
+    expect(rows[0].querySelector('.badge')?.textContent).toBe('Wanted');
+    expect(rows[1].querySelector('.badge')).toBeNull();
+    const cells = [...rows[0].querySelectorAll('td')].map((cell) => cell.textContent!.trim());
+    expect(cells).toEqual([
+      '12',
+      '9',
+      '57',
+      formatDate('2026-11-03T07:42:00Z', 'd MMM y, HH:mm', APP_LOCALE),
+      formatDate('2026-12-02T08:11:00Z', 'd MMM y, HH:mm', APP_LOCALE),
+    ]);
+    expect(text()).toContain('Plates: 120');
+  });
+
+  it('sorts by the column clicked, from the first page, and marks it', async () => {
+    await answer(pageOf([plate('WA10234')], 0, 3));
+    await click('Next');
+    await answer(pageOf([plate('SG4821K')], 1, 3));
+
+    await click('Days');
+    const sorted = request();
+    expect(sentParams(sorted)['sort']).toBe('DAYS');
+    expect(sentParams(sorted)['page']).toBe('0');
+    sorted.flush(pageOf([plate('WA10234')]));
+    await render();
+    expect(sorting('Days')).toBe('descending');
+    expect(sorting('Encounters')).toBe('none');
+
+    await click('Last seen');
+    expect(sentParams(request())['sort']).toBe('LAST_SEEN');
+  });
+
+  it('asks for the next page with the same range and order', async () => {
+    await answer(pageOf([plate('WA10234')], 0, 3));
+    await click('Days');
+    await answer(pageOf([plate('WA10234')], 0, 3));
+    // A change in the form that was not shown yet does not move the pages.
+    fill('from', '2026-12-01T10:00');
+
+    await click('Next');
+    expect(sentParams(request())).toEqual({
+      from: '2026-11-17T12:00:00.000Z',
+      to: '2026-12-17T12:00:00.000Z',
+      page: '1',
+      size: '20',
+      sort: 'DAYS',
+    });
+  });
+
+  it('sends a new range from the first page', async () => {
+    await answer(pageOf([plate('WA10234')]));
+    fill('from', '2026-12-01T10:00');
+    fill('to', '2027-03-01T10:00');
+
+    await click('Show');
+    expect(sentParams(request())).toEqual({
+      from: iso('2026-12-01T10:00'),
+      to: iso('2027-03-01T10:00'),
+      page: '0',
+      size: '20',
+      sort: 'ENCOUNTERS',
+    });
+  });
+
+  it('sends nothing while "To" is not after "From" or the range is over 90 days', async () => {
+    await answer(pageOf([plate('WA10234')]));
+
+    fill('from', '2026-12-10T10:00');
+    fill('to', '2026-12-10T10:00');
+    await click('Show');
+    expect(text()).toContain('"To" must be later than "From".');
+
+    fill('from', '2026-12-01T10:00');
+    fill('to', '2027-03-01T10:01');
+    await click('Show');
+    expect(text()).toContain('The time range can be at most 90 days.');
+
+    fill('to', '');
+    await click('Show');
+    expect(text()).toContain('Enter a date and time.');
+    http.expectNone((sent) => sent.url === PATH);
+  });
+
+  it('tells which plates of how many the page shows', async () => {
+    await answer(pageOf([plate('WA10234')], 0, 2));
+    await click('Next');
+    await answer({
+      items: [plate('SG4821K'), plate('SJZ1232')],
+      page: { page: 1, size: 20, totalElements: 22, totalPages: 2 },
+    });
+
+    expect(pagesText()).toContain('Plates 21–22 of 22 · Page 2 of 2');
+    expect(button('Next').disabled).toBe(true);
+    expect(button('Previous').disabled).toBe(false);
+  });
+
+  it('shows the pages also when all plates fit on one', async () => {
+    await answer({
+      items: [plate('WA10234')],
+      page: { page: 0, size: 20, totalElements: 1, totalPages: 1 },
+    });
+
+    expect(pagesText()).toContain('Plates 1–1 of 1 · Page 1 of 1');
+    expect(button('Previous').disabled).toBe(true);
+    expect(button('Next').disabled).toBe(true);
+  });
+
+  it('says so when no plate was detected', async () => {
+    await answer({ items: [], page: { page: 0, size: 20, totalElements: 0, totalPages: 0 } });
+
+    expect(text()).toContain('No plates were detected in this time range.');
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
+
+  it('leaves a server error to the global message and offers to try again', async () => {
+    request().flush({}, { status: 500, statusText: 'x' });
+    await render();
+
+    expect(TestBed.inject(NotificationService).notice()).not.toBeNull();
+    expect(text()).not.toContain('The list could not be loaded.');
+
+    await click('Try again');
+    expect(sentParams(request())['page']).toBe('0');
+  });
+
+  it('shows its own message for an error the interceptor does not show', async () => {
+    request().flush({ code: 'VALIDATION_FAILED' }, { status: 400, statusText: 'x' });
+    await render();
+
+    expect(text()).toContain('The list could not be loaded.');
+  });
+
+  it('drops a slower earlier answer', async () => {
+    await answer(pageOf([plate('WA10234')], 0, 3));
+    await click('Next');
+    const slow = request();
+    await click('Days');
+
+    expect(slow.cancelled).toBe(true);
+    await answer(pageOf([plate('SG4821K')]));
+    expect(plates()).toEqual(['SG4821K']);
+  });
+});

@@ -1,0 +1,121 @@
+/* The page fills the free height of <main>, and the panel fills the page. */
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  color: var(--app-color-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.empty {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  border: 1px dashed var(--app-color-border);
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  letter-spacing: 0.08em;
+}
+
+/* On narrow screens the table scrolls sideways inside its box. */
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--app-color-border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th,
+td {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--app-color-border);
+  text-align: left;
+}
+
+thead th {
+  background: var(--app-color-panel-header);
+  color: var(--app-color-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+
+  /* Sorts the list; it still reads as the column name. */
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+  }
+
+  &[aria-sort='descending'] {
+    color: var(--app-color-brand);
+  }
+
+  &[aria-sort='descending'] button::after {
+    content: '▼' / '';
+  }
+}
+
+.plate {
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.12em;
+}
+
+/* Keeps the dates apart from the counts on their left. */
+.first-date {
+  padding-left: 1.5rem;
+}
+
+/* Counts line up by their last digit, under a header on the same side. */
+.number {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A plate on the alert list lights its row red, the only colour the console uses. */
+tr.wanted {
+  box-shadow: inset 3px 0 0 var(--app-color-alert);
+
+  .plate {
+    color: var(--app-color-alert);
+  }
+}
+
+/* Above the plate, so the badge does not widen the column. */
+.badge {
+  display: block;
+  width: fit-content;
+  margin-bottom: 0.25rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--app-color-alert);
+  color: var(--app-color-alert);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  color: var(--app-color-muted);
+}

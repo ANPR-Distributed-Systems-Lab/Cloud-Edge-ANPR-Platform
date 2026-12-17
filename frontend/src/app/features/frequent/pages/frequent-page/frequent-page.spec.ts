@@ -313,7 +313,21 @@ describe('FrequentPage', () => {
     await answer({ items: [], page: { page: 0, size: 20, totalElements: 0, totalPages: 0 } });
 
     expect(text()).toContain('No plates were detected in this time range.');
+    expect(text()).not.toContain('No plate was met');
     expect(fixture.nativeElement.querySelector('table')).toBeNull();
+  });
+
+  it('says the minimum left out every plate when it did', async () => {
+    await answer(pageOf([plate('WA10234')]));
+    fill('min-encounters', '3');
+    await click('Show');
+    await answer({ items: [], page: { page: 0, size: 20, totalElements: 0, totalPages: 0 } });
+    // Typed but not shown yet: the message keeps the number of the list.
+    fill('min-encounters', '7');
+    await render();
+
+    expect(text()).toContain('No plate was met at least 3 times in this time range.');
+    expect(text()).not.toContain('No plates were detected');
   });
 
   it('leaves a server error to the global message and offers to try again', async () => {

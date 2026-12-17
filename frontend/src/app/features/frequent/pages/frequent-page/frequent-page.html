@@ -19,7 +19,14 @@
 
     @if (result(); as result) {
       @if (result.items.length === 0) {
-        <p class="empty" role="status">No plates were detected in this time range.</p>
+        <p class="empty" role="status">
+          @if (query().minEncounters > 1) {
+            No plate was met at least {{ query().minEncounters }} times in this time range. Lower
+            the minimum to see the plates met less often.
+          } @else {
+            No plates were detected in this time range.
+          }
+        </p>
       } @else {
         <h2>Plates: {{ result.page.totalElements }}</h2>
         <div class="table-scroll">

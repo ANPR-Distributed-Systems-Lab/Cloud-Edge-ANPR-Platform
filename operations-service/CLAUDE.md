@@ -2,7 +2,7 @@
 
 Extends the root `CLAUDE.md`. Root rules win on conflict. Code wins over this file; if they disagree, fix the file.
 
-Business layer microservice (diagram name: "Mikroserwis 2 / Alerts-And-Views-Service"): Views 1, 2, 3, 6, alert CRUD, alert list for edge devices, consumer of detection and device-location events. Owns its PostgreSQL/PostGIS database; nobody else writes to it.
+Business layer microservice (diagram name: "Mikroserwis 2 / Alerts-And-Views-Service"): Views 1, 2, 3, 6, 7, alert CRUD, alert list for edge devices, consumer of detection and device-location events. Owns its PostgreSQL/PostGIS database; nobody else writes to it.
 
 ## 0. Scope (from the architecture diagram)
 
@@ -19,9 +19,10 @@ Endpoints of the diagram, as changed by deviations D11-D16 — the contract must
 | `POST /api/v1/alerts` | 6 | Create alert for a plate |
 | `PUT /api/v1/alerts/{alertId}` | 6 | Update alert text (the plate is immutable) |
 | `DELETE /api/v1/alerts/{alertId}` | 6 | Delete alert |
+| `GET /api/v1/detections/frequent-plates` | 7 | Plates met most often in a time range, counted in encounters (D29) |
 
 - Additions not on the diagram, agreed: `GET /api/v1/detections/{detectionId}` (details of one detection, D18).
-- Additions not on the diagram, **pending agreement with the teammate** (then add them to the diagram, or remove from the contract): `GET /api/v1/alerts/{alertId}` (edit form, refresh after 409) and `GET /api/v1/detections/plate-suggestions` (lightweight autocomplete). Fallback if rejected: autocomplete as a parameter of the search.
+- Additions not on the diagram, **pending agreement with the teammate** (then add them to the diagram, or remove from the contract): `GET /api/v1/alerts/{alertId}` (edit form, refresh after 409), `GET /api/v1/detections/plate-suggestions` (lightweight autocomplete) and `GET /api/v1/detections/frequent-plates` (View 7, D29). Fallback if rejected: autocomplete as a parameter of the search.
 - Out of scope: Views 4 (Raspberry Pi settings) and 5 (device health) — DynamoDB, another service. The frontend (same owner) consumes that service's contract.
 - Diagram response fields include `id_konta`; the contract omits it from responses (D3) and it is never an input parameter (see section 2).
 - Detections return a presigned GET `imageUrl` instead of `s3_key` (D4, proposal).

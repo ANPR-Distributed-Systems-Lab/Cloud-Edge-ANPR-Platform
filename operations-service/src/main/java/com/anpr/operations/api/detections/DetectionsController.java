@@ -46,8 +46,9 @@ public class DetectionsController implements DetectionsApi {
 
     @Override
     public ResponseEntity<FrequentPlatePage> findFrequentPlates(OffsetDateTime from, OffsetDateTime to, Integer page,
-                                                                Integer size, FrequentPlateSortField sort) {
-        return facade.findFrequentPlates(from, to, page, size, sort);
+                                                                Integer size, FrequentPlateSortField sort,
+                                                                Integer minEncounters) {
+        return facade.findFrequentPlates(from, to, page, size, sort, minEncounters);
     }
 
     /** View 3. */

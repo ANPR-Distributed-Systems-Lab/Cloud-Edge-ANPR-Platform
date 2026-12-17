@@ -142,6 +142,35 @@ class FrequentPlatesIT {
     }
 
     @Test
+    void leavesOutPlatesMetFewerTimesThanAskedAndCountsOnlyTheRest() throws Exception {
+        UUID account = UUID.randomUUID();
+        store(account,
+                // 3, 2 and 1 encounters.
+                detection("WA80003", T0), detection("WA80003", T0.plusHours(2)), detection("WA80003", T0.plusHours(4)),
+                detection("WA80002", T0), detection("WA80002", T0.plusHours(2)),
+                detection("WA80001", T0), detection("WA80001", T0.plusMinutes(5)));
+
+        mockMvc.perform(frequentPlates(account).param("minEncounters", "2"))
+                .andExpect(jsonPath("$.items[*].plate", contains("WA80003", "WA80002")))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
+        mockMvc.perform(frequentPlates(account).param("minEncounters", "3").param("size", "1"))
+                .andExpect(jsonPath("$.items[*].plate", contains("WA80003")))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+        mockMvc.perform(frequentPlates(account))
+                .andExpect(jsonPath("$.page.totalElements").value(3));
+    }
+
+    @Test
+    void aMinimumOutsideOneToOneThousandReturns400() throws Exception {
+        mockMvc.perform(frequentPlates(UUID.randomUUID()).param("minEncounters", "0"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(frequentPlates(UUID.randomUUID()).param("minEncounters", "1001"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(frequentPlates(UUID.randomUUID()).param("minEncounters", "1000"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void aPlateWithAnAlertCarriesItsId() throws Exception {
         UUID account = UUID.randomUUID();
         store(account, detection("WA70001", T0), detection("WA70001", T0.plusHours(1)), detection("WA70002", T0));

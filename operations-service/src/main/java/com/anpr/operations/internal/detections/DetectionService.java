@@ -5,9 +5,9 @@ import com.anpr.operations.internal.alerts.AlertService;
 import com.anpr.operations.internal.detections.model.Detection;
 import com.anpr.operations.internal.detections.model.DetectionFilter;
 import com.anpr.operations.internal.detections.model.DetectionWithAlert;
+import com.anpr.operations.internal.detections.model.FrequencyQuery;
 import com.anpr.operations.internal.detections.model.ImagePoint;
 import com.anpr.operations.internal.detections.model.PlateFrequency;
-import com.anpr.operations.internal.detections.model.PlateFrequencyOrder;
 import com.anpr.operations.internal.detections.repository.DetectionRepository;
 import com.anpr.operations.internal.detections.repository.DetectionSpecification;
 import com.anpr.operations.internal.detections.repository.PlateFrequencyRow;
@@ -108,18 +108,22 @@ public class DetectionService {
 
     /** View 7: plates of the caller's account ranked by how often the device met them (D29). */
     @Transactional(readOnly = true)
-    public Page<PlateFrequency> plateFrequencies(TimeRange period, PlateFrequencyOrder order, Pageable pageable) {
+    public Page<PlateFrequency> plateFrequencies(FrequencyQuery query, Pageable pageable) {
+        TimeRange period = query.period();
         if (period.isLongerThan(MAX_FREQUENCY_RANGE)) {
             throw ValidationException.of(
                     new FieldViolation("to", FieldCodes.RANGE.name(), "The time range may span at most 90 days"));
         }
         UUID accountId = currentAccount.id();
         double minOcrConfidence = frequentPlates.minOcrConfidence();
+        long gapSeconds = frequentPlates.encounterGap().toSeconds();
+        String timeZone = frequentPlates.timeZone().getId();
 
         List<PlateFrequencyRow> rows = detectionRepository.findPlateFrequencies(accountId, period.from(),
-                period.to(), minOcrConfidence, frequentPlates.encounterGap().toSeconds(),
-                frequentPlates.timeZone().getId(), order.name(), pageable.getPageSize(), pageable.getOffset());
-        long total = detectionRepository.countFrequentPlates(accountId, period.from(), period.to(), minOcrConfidence);
+                period.to(), minOcrConfidence, gapSeconds, timeZone, query.minEncounters(), query.order().name(),
+                pageable.getPageSize(), pageable.getOffset());
+        long total = detectionRepository.countFrequentPlates(accountId, period.from(), period.to(), minOcrConfidence,
+                gapSeconds, timeZone, query.minEncounters());
 
         Map<String, UUID> alertIds = alertService.alertIdsByPlate(accountId,
                 rows.stream().map(PlateFrequencyRow::getPlate).collect(Collectors.toSet()));

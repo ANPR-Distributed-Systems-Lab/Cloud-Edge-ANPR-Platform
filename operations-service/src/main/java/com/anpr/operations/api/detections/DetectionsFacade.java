@@ -11,6 +11,7 @@ import com.anpr.operations.api.generated.model.RadialAnalysisResponse;
 import com.anpr.operations.api.generated.model.SortDirection;
 import com.anpr.operations.internal.detections.DetectionService;
 import com.anpr.operations.internal.detections.model.DetectionFilter;
+import com.anpr.operations.internal.detections.model.FrequencyQuery;
 import com.anpr.operations.internal.detections.model.PlateFrequency;
 import com.anpr.operations.internal.detections.model.PlateFrequencyOrder;
 import com.anpr.operations.internal.livefeed.LiveFeedService;
@@ -68,10 +69,12 @@ public class DetectionsFacade {
 
     /** View 7 (D29). */
     public ResponseEntity<FrequentPlatePage> findFrequentPlates(OffsetDateTime from, OffsetDateTime to, int page,
-                                                                int size, FrequentPlateSortField sort) {
+                                                                int size, FrequentPlateSortField sort,
+                                                                int minEncounters) {
         // The order of the query has no column names, so no Sort: an unsorted page only carries the paging.
-        Page<PlateFrequency> plates = detectionService.plateFrequencies(new TimeRange(from, to),
-                PlateFrequencyOrder.valueOf(sort.name()), PageRequest.of(page, size));
+        FrequencyQuery query = new FrequencyQuery(new TimeRange(from, to), minEncounters,
+                PlateFrequencyOrder.valueOf(sort.name()));
+        Page<PlateFrequency> plates = detectionService.plateFrequencies(query, PageRequest.of(page, size));
         return ResponseEntity.ok(detectionMapper.toFrequentPage(plates));
     }
 

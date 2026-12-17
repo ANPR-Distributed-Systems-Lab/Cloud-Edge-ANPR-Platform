@@ -77,10 +77,10 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
 
     /**
      * View 7 (D29): plates of the account in the range, counted in encounters (runs of detections of a plate with no
-     * gap longer than gapSeconds), calendar days in timeZone and detections. sort is a PlateFrequencyOrder name;
-     * a column cannot be a parameter, so it picks the order in CASE. Ties go by plate, so pages do not overlap.
+     * gap longer than gapSeconds), calendar days in timeZone and detections. Shared by the list and its count, so
+     * both always see the same plates.
      */
-    @Query(value = """
+    String PLATE_FREQUENCIES = """
             WITH counted AS (
                 SELECT plate, detected_at,
                        coalesce(detected_at - lag(detected_at) OVER (PARTITION BY plate ORDER BY detected_at)
@@ -98,9 +98,17 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
                 FROM counted
                 GROUP BY plate
             )
+            """;
+
+    /**
+     * View 7: the plates met at least minEncounters times. sort is a PlateFrequencyOrder name; a column cannot be a
+     * parameter, so it picks the order in CASE. Ties go by plate, so pages do not overlap.
+     */
+    @Query(value = PLATE_FREQUENCIES + """
             SELECT plate AS "plate", encounters AS "encounters", days AS "days", detections AS "detections",
                    first_seen_at AS "firstSeenAt", last_seen_at AS "lastSeenAt"
             FROM plates
+            WHERE encounters >= :minEncounters
             ORDER BY CASE :sort WHEN 'ENCOUNTERS' THEN encounters WHEN 'DAYS' THEN days END DESC,
                      CASE WHEN :sort = 'LAST_SEEN' THEN last_seen_at END DESC,
                      plate
@@ -108,13 +116,12 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
             """, nativeQuery = true)
     List<PlateFrequencyRow> findPlateFrequencies(UUID accountId, OffsetDateTime from, OffsetDateTime to,
                                                  double minOcrConfidence, long gapSeconds, String timeZone,
-                                                 String sort, int limit, long offset);
+                                                 long minEncounters, String sort, int limit, long offset);
 
     /** How many plates findPlateFrequencies finds in all, for the pages of View 7. */
-    @Query(value = """
-            SELECT count(DISTINCT plate) FROM detections
-            WHERE account_id = :accountId AND detected_at >= :from AND detected_at < :to
-              AND ocr_confidence >= :minOcrConfidence
+    @Query(value = PLATE_FREQUENCIES + """
+            SELECT count(*) FROM plates WHERE encounters >= :minEncounters
             """, nativeQuery = true)
-    long countFrequentPlates(UUID accountId, OffsetDateTime from, OffsetDateTime to, double minOcrConfidence);
+    long countFrequentPlates(UUID accountId, OffsetDateTime from, OffsetDateTime to, double minOcrConfidence,
+                             long gapSeconds, String timeZone, long minEncounters);
 }

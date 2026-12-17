@@ -2,6 +2,8 @@ package com.anpr.operations.api.detections;
 
 import com.anpr.operations.api.generated.model.DetectionPage;
 import com.anpr.operations.api.generated.model.DetectionResponse;
+import com.anpr.operations.api.generated.model.FrequentPlate;
+import com.anpr.operations.api.generated.model.FrequentPlatePage;
 import com.anpr.operations.api.generated.model.GeoPoint;
 import com.anpr.operations.api.generated.model.PageMeta;
 import com.anpr.operations.api.generated.model.PlateSuggestion;
@@ -9,6 +11,7 @@ import com.anpr.operations.api.generated.model.PlateSuggestionList;
 import com.anpr.operations.internal.detections.model.Detection;
 import com.anpr.operations.internal.detections.model.DetectionWithAlert;
 import com.anpr.operations.internal.detections.model.ImagePoint;
+import com.anpr.operations.internal.detections.model.PlateFrequency;
 import com.anpr.operations.internal.detections.repository.PlateSuggestionRow;
 import com.anpr.operations.shared.storage.ImageUrlSigner;
 import org.locationtech.jts.geom.Point;
@@ -67,6 +70,18 @@ public interface DetectionApiMapper {
 
     default PlateSuggestionList toSuggestions(List<PlateSuggestionRow> rows){
         return new PlateSuggestionList().items(rows.stream().map(this::toSuggestion).toList());
+    }
+
+    FrequentPlate toFrequentPlate(PlateFrequency plate);
+
+    default FrequentPlatePage toFrequentPage(Page<PlateFrequency> page) {
+        return new FrequentPlatePage()
+                .items(page.map(this::toFrequentPlate).getContent())
+                .page(new PageMeta()
+                        .page(page.getNumber())
+                        .size(page.getSize())
+                        .totalElements(page.getTotalElements())
+                        .totalPages(page.getTotalPages()));
     }
 
 

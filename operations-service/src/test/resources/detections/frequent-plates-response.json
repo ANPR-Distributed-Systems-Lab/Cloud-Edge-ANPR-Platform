@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "plate": "WA12345",
+      "alertId": null,
+      "encounters": 2,
+      "days": 2,
+      "detections": 3,
+      "firstSeenAt": "2026-11-02T08:00:00Z",
+      "lastSeenAt": "2026-11-03T08:00:00Z"
+    }
+  ],
+  "page": { "page": 0, "size": 20, "totalElements": 1, "totalPages": 1 }
+}

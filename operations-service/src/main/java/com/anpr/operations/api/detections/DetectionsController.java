@@ -11,7 +11,6 @@ import com.anpr.operations.api.generated.model.PlateSuggestionList;
 import com.anpr.operations.api.generated.model.RadialAnalysisResponse;
 import com.anpr.operations.api.generated.model.SortDirection;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,11 +44,10 @@ public class DetectionsController implements DetectionsApi {
         return facade.radialAnalysis(lat, lon, radiusMeters, from, to);
     }
 
-    // Contract first: the endpoint is answered in the next step of View 7.
     @Override
     public ResponseEntity<FrequentPlatePage> findFrequentPlates(OffsetDateTime from, OffsetDateTime to, Integer page,
                                                                 Integer size, FrequentPlateSortField sort) {
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+        return facade.findFrequentPlates(from, to, page, size, sort);
     }
 
     /** View 3. */

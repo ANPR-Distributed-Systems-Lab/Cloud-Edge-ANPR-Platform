@@ -36,7 +36,9 @@ export class FrequentPage {
   private request?: Subscription;
 
   /** The range shown: pages, sorting and links must not follow later changes in the form. */
-  protected readonly query = signal<FrequentQuery>(defaultQuery());
+  /** The range of the first list, which the form opens with. */
+  protected readonly start = defaultQuery();
+  protected readonly query = signal<FrequentQuery>(this.start);
   protected readonly SortField = FrequentPlateSortField;
   protected readonly DATE_FORMAT = DATE_FORMAT;
   protected readonly result = signal<FrequentPlatePage | null>(null);

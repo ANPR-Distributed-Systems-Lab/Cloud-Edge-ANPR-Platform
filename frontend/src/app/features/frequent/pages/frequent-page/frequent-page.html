@@ -6,7 +6,7 @@
   </div>
 
   <div class="panel-body">
-    <app-frequent-form (searched)="search($event)" />
+    <app-frequent-form [initial]="start" (searched)="search($event)" />
 
     @if (loading()) {
       <p role="status">Loading…</p>

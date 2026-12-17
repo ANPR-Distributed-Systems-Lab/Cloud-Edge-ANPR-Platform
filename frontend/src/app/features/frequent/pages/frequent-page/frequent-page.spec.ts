@@ -86,6 +86,10 @@ describe('FrequentPage', () => {
     return buttons.find((candidate) => candidate.textContent!.trim() === name)!;
   }
 
+  function field(id: string): string {
+    return fixture.nativeElement.querySelector(`#${id}`).value;
+  }
+
   async function click(name: string): Promise<void> {
     button(name).click();
     await render();
@@ -130,6 +134,20 @@ describe('FrequentPage', () => {
       size: '20',
       sort: 'ENCOUNTERS',
     });
+  });
+
+  it('opens the form with exactly the range of the first list', async () => {
+    request();
+    // In the middle of a minute: the form shows whole minutes, so the list must start from one too.
+    vi.setSystemTime(new Date('2026-12-17T12:34:42.500Z'));
+    fixture = TestBed.createComponent(FrequentPage);
+    await render();
+
+    const sent = sentParams(request());
+    expect(sent['to']).toBe('2026-12-17T12:34:00.000Z');
+    expect(sent['from']).toBe('2026-11-17T12:34:00.000Z');
+    expect(iso(field('from'))).toBe(sent['from']);
+    expect(iso(field('to'))).toBe(sent['to']);
   });
 
   it('shows each plate with its counts, its dates and the mark of a wanted one', async () => {

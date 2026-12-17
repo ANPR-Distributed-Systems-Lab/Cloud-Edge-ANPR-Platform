@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, OnInit, output } from '@angular/core';
 import {
   AbstractControl,
   NonNullableFormBuilder,
@@ -7,7 +7,8 @@ import {
   Validators,
 } from '@angular/forms';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 const DEFAULT_DAYS = 30;
 // The limit of the API (D29).
 const MAX_RANGE_MS = 90 * DAY_MS;
@@ -19,23 +20,22 @@ export interface FrequentQuery {
 }
 
 /** The value of a datetime-local input: the local time without a zone, up to the minute. */
-function toInputValue(date: Date): string {
+function toInputValue(iso: string): string {
+  const date = new Date(iso);
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 }
 
-function defaultInputs(): FrequentQuery {
-  const now = new Date();
-  return {
-    from: toInputValue(new Date(now.getTime() - DEFAULT_DAYS * DAY_MS)),
-    to: toInputValue(now),
-  };
-}
-
-/** The last 30 days, as the form shows them when it opens. */
+/**
+ * The last 30 days up to the current minute, the minute the form can show. Read once by the page,
+ * so the form shows exactly the range of the first list.
+ */
 export function defaultQuery(): FrequentQuery {
-  const { from, to } = defaultInputs();
-  return { from: new Date(from).toISOString(), to: new Date(to).toISOString() };
+  const to = Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS;
+  return {
+    from: new Date(to - DEFAULT_DAYS * DAY_MS).toISOString(),
+    to: new Date(to).toISOString(),
+  };
 }
 
 /** "To" must be after "From" and at most 90 days later. */
@@ -55,18 +55,25 @@ function timeRange(form: AbstractControl): ValidationErrors | null {
   styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FrequentForm {
+export class FrequentForm implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
 
+  /** The range the form opens with: the one of the list shown first. */
+  readonly initial = input.required<FrequentQuery>();
   readonly searched = output<FrequentQuery>();
 
   protected readonly form = this.fb.group(
     {
-      from: [defaultInputs().from, Validators.required],
-      to: [defaultInputs().to, Validators.required],
+      from: ['', Validators.required],
+      to: ['', Validators.required],
     },
     { validators: timeRange },
   );
+
+  ngOnInit(): void {
+    const { from, to } = this.initial();
+    this.form.setValue({ from: toInputValue(from), to: toInputValue(to) });
+  }
 
   protected submit(): void {
     this.form.markAllAsTouched();

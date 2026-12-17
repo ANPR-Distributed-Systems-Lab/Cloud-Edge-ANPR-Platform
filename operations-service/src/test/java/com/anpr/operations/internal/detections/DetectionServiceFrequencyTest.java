@@ -2,6 +2,7 @@ package com.anpr.operations.internal.detections;
 
 import com.anpr.operations.config.FrequentPlatesProperties;
 import com.anpr.operations.internal.alerts.AlertService;
+import com.anpr.operations.internal.detections.model.FrequencyQuery;
 import com.anpr.operations.internal.detections.model.PlateFrequency;
 import com.anpr.operations.internal.detections.model.PlateFrequencyOrder;
 import com.anpr.operations.internal.detections.repository.DetectionRepository;
@@ -66,7 +67,7 @@ class DetectionServiceFrequencyTest {
     void aRangeLongerThanNinetyDaysIsRejectedBeforeAnyQuery() {
         TimeRange tooLong = new TimeRange(FROM, FROM.plusDays(90).plusSeconds(1));
 
-        assertThatThrownBy(() -> service.plateFrequencies(tooLong, PlateFrequencyOrder.ENCOUNTERS, PageRequest.of(0, 20)))
+        assertThatThrownBy(() -> service.plateFrequencies(query(tooLong, 1, PlateFrequencyOrder.ENCOUNTERS), PageRequest.of(0, 20)))
                 .isInstanceOfSatisfying(ValidationException.class, e -> {
                     assertThat(e.getCode()).isEqualTo(ErrorCodes.VALIDATION_FAILED);
                     assertThat(e.getViolations()).extracting(FieldViolation::field, FieldViolation::code)
@@ -76,32 +77,37 @@ class DetectionServiceFrequencyTest {
     }
 
     @Test
-    void passesTheSettingsTheOrderAndThePageToTheQuery() {
+    void passesTheSettingsTheFilterTheOrderAndThePageToBothQueries() {
         when(currentAccount.id()).thenReturn(ACCOUNT);
         TimeRange ninetyDays = new TimeRange(FROM, FROM.plusDays(90));
 
-        service.plateFrequencies(ninetyDays, PlateFrequencyOrder.LAST_SEEN, PageRequest.of(2, 25));
+        service.plateFrequencies(query(ninetyDays, 3, PlateFrequencyOrder.LAST_SEEN), PageRequest.of(2, 25));
 
-        verify(repository).findPlateFrequencies(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 3600, "Europe/Warsaw",
+        verify(repository).findPlateFrequencies(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 3600, "Europe/Warsaw", 3,
                 "LAST_SEEN", 25, 50);
-        verify(repository).countFrequentPlates(ACCOUNT, FROM, FROM.plusDays(90), 0.8);
+        verify(repository).countFrequentPlates(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 3600, "Europe/Warsaw", 3);
     }
 
     @Test
     void onlyAPlateWithAnAlertGetsItsIdAndTheTotalComesFromTheCount() {
         when(currentAccount.id()).thenReturn(ACCOUNT);
-        when(repository.findPlateFrequencies(any(), any(), any(), anyDouble(), anyLong(), anyString(), anyString(),
-                anyInt(), anyLong())).thenReturn(List.of(row("WA10001", 3), row("WA10002", 1)));
-        when(repository.countFrequentPlates(any(), any(), any(), anyDouble())).thenReturn(42L);
+        when(repository.findPlateFrequencies(any(), any(), any(), anyDouble(), anyLong(), anyString(), anyLong(),
+                anyString(), anyInt(), anyLong())).thenReturn(List.of(row("WA10001", 3), row("WA10002", 1)));
+        when(repository.countFrequentPlates(any(), any(), any(), anyDouble(), anyLong(), anyString(), anyLong()))
+                .thenReturn(42L);
         when(alertService.alertIdsByPlate(ACCOUNT, Set.of("WA10001", "WA10002"))).thenReturn(Map.of("WA10001", ALERT));
 
-        Page<PlateFrequency> page = service.plateFrequencies(new TimeRange(FROM, FROM.plusDays(1)),
-                PlateFrequencyOrder.ENCOUNTERS, PageRequest.of(0, 2));
+        Page<PlateFrequency> page = service.plateFrequencies(
+                query(new TimeRange(FROM, FROM.plusDays(1)), 1, PlateFrequencyOrder.ENCOUNTERS), PageRequest.of(0, 2));
 
         assertThat(page.getContent()).extracting(PlateFrequency::plate, PlateFrequency::alertId,
                         PlateFrequency::encounters)
                 .containsExactly(tuple("WA10001", ALERT, 3L), tuple("WA10002", null, 1L));
         assertThat(page.getTotalElements()).isEqualTo(42);
+    }
+
+    private static FrequencyQuery query(TimeRange period, int minEncounters, PlateFrequencyOrder order) {
+        return new FrequencyQuery(period, minEncounters, order);
     }
 
     private static PlateFrequencyRow row(String plate, long encounters) {

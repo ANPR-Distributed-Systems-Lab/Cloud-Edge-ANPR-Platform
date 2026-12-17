@@ -136,7 +136,8 @@ paths:
         (Europe/Warsaw) with at least one detection. Detections with ocrConfidence below 0.8 are left out, so a
         misread does not show up as another car. The gap, the time zone and the threshold are settings of the service.
         The time range is required and at most 90 days, otherwise 400 VALIDATION_FAILED with fields[] naming "to"
-        (code RANGE). A "to" that is not after "from" returns 400 INVALID_TIME_RANGE.
+        (code RANGE). A "to" that is not after "from" returns 400 INVALID_TIME_RANGE. minEncounters leaves out the plates
+        met fewer times; the page counts only the plates left.
       parameters:
         - $ref: '#/components/parameters/FromRequired'
         - $ref: '#/components/parameters/ToRequired'
@@ -145,6 +146,10 @@ paths:
         - name: sort
           in: query
           schema: { $ref: '#/components/schemas/FrequentPlateSortField' }
+        - name: minEncounters
+          in: query
+          description: Only plates met at least this many times; 1 lists every plate
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
       responses:
         '200':
           description: OK

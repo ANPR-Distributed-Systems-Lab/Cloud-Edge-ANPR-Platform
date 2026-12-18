@@ -3,17 +3,23 @@ package com.anpr.operations.api.detections;
 import com.anpr.operations.api.generated.model.DetectionPage;
 import com.anpr.operations.api.generated.model.DetectionResponse;
 import com.anpr.operations.api.generated.model.DetectionSortField;
+import com.anpr.operations.api.generated.model.FrequentPlatePage;
+import com.anpr.operations.api.generated.model.FrequentPlateSortField;
 import com.anpr.operations.api.generated.model.LiveFeedResponse;
 import com.anpr.operations.api.generated.model.PlateSuggestionList;
 import com.anpr.operations.api.generated.model.RadialAnalysisResponse;
 import com.anpr.operations.api.generated.model.SortDirection;
 import com.anpr.operations.internal.detections.DetectionService;
 import com.anpr.operations.internal.detections.model.DetectionFilter;
+import com.anpr.operations.internal.detections.model.FrequencyQuery;
+import com.anpr.operations.internal.detections.model.PlateFrequency;
+import com.anpr.operations.internal.detections.model.PlateFrequencyOrder;
 import com.anpr.operations.internal.livefeed.LiveFeedService;
 import com.anpr.operations.internal.radial.RadialAnalysisService;
 import com.anpr.operations.internal.radial.model.RadialQuery;
 import com.anpr.operations.shared.time.TimeRange;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
@@ -23,7 +29,7 @@ import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
- * Every endpoint under /api/v1/detections (Views 1, 2 and 3, D18) between its controller and the services: builds
+ * Every endpoint under /api/v1/detections (Views 1, 2, 3 and 7, D18) between its controller and the services: builds
  * filters and sorting, maps the result and returns the HTTP response.
  */
 @Component
@@ -59,6 +65,17 @@ public class DetectionsFacade {
                                                                  OffsetDateTime from, OffsetDateTime to) {
         RadialQuery query = new RadialQuery(lat, lon, radiusMeters, new TimeRange(from, to));
         return ResponseEntity.ok(radialMapper.toResponse(radialAnalysisService.analyze(query)));
+    }
+
+    /** View 7 (D29). */
+    public ResponseEntity<FrequentPlatePage> findFrequentPlates(OffsetDateTime from, OffsetDateTime to, int page,
+                                                                int size, FrequentPlateSortField sort,
+                                                                int minEncounters) {
+        // The order of the query has no column names, so no Sort: an unsorted page only carries the paging.
+        FrequencyQuery query = new FrequencyQuery(new TimeRange(from, to), minEncounters,
+                PlateFrequencyOrder.valueOf(sort.name()));
+        Page<PlateFrequency> plates = detectionService.plateFrequencies(query, PageRequest.of(page, size));
+        return ResponseEntity.ok(detectionMapper.toFrequentPage(plates));
     }
 
     /** View 3. */

@@ -1,11 +1,11 @@
 openapi: 3.0.3
 info:
   title: ANPR Operations API (Alerts-And-Views-Service)
-  version: 0.6.0
+  version: 0.7.0
   description: |
-    Microservice 2 (Alerts-And-Views-Service) - Views 1, 2, 3, 6, alert management and the alert list for edge devices.
+    Microservice 2 (Alerts-And-Views-Service) - Views 1, 2, 3, 6, 7, alert management and the alert list for edge devices.
     Functional source of truth: docs/views-specification.md. Deviations from the architecture diagram are listed there
-    in its deviations table and referenced below as D1..D18 and D24..D27.
+    in its deviations table and referenced below as D1..D18 and D24..D29.
     The caller's account always comes from the token (API Gateway headers), never from request parameters (D3).
     One account owns exactly one device (the account id is unique in the devices table, D25).
     Plate numbers are always uppercase letters and digits without spaces - the client normalizes user input before sending.
@@ -17,7 +17,7 @@ security:
   - cognitoJwt: []
 tags:
   - name: detections
-    description: Everything under /api/v1/detections - View 1 (search), View 2 (radial analysis), View 3 (live feed) and a single detection (D18)
+    description: Everything under /api/v1/detections - View 1 (search), View 2 (radial analysis), View 3 (live feed), View 7 (frequent plates) and a single detection (D18)
   - name: alerts
     description: View 6 - alert management panel, and the alert list polled by the Raspberry Pi edge device
 
@@ -120,6 +120,42 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/RadialAnalysisResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/v1/detections/frequent-plates:
+    get:
+      tags: [detections]
+      operationId: findFrequentPlates
+      summary: View 7 - Plates met most often in a time range
+      description: |
+        View 7 (D29, not on the diagram). Plates of the caller's account ranked by how often the device met them.
+        An encounter is a run of detections of one plate with no gap longer than 60 minutes, so a car standing
+        next to the device in a jam or on a car park counts once, not once per frame. days counts the calendar days
+        (Europe/Warsaw) with at least one detection. Detections with ocrConfidence below 0.8 are left out, so a
+        misread does not show up as another car. The gap, the time zone and the threshold are settings of the service.
+        The time range is required and at most 90 days, otherwise 400 VALIDATION_FAILED with fields[] naming "to"
+        (code RANGE). A "to" that is not after "from" returns 400 INVALID_TIME_RANGE. minEncounters leaves out the plates
+        met fewer times; the page counts only the plates left.
+      parameters:
+        - $ref: '#/components/parameters/FromRequired'
+        - $ref: '#/components/parameters/ToRequired'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: sort
+          in: query
+          schema: { $ref: '#/components/schemas/FrequentPlateSortField' }
+        - name: minEncounters
+          in: query
+          description: Only plates met at least this many times; 1 lists every plate
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FrequentPlatePage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -553,6 +589,39 @@ components:
         items:
           type: array
           items: { $ref: '#/components/schemas/PlateSuggestion' }
+
+    FrequentPlateSortField:
+      type: string
+      enum: [ENCOUNTERS, DAYS, LAST_SEEN]
+      default: ENCOUNTERS
+      description: Always the highest or the most recent first. Ties are broken by plate, so a plate never moves
+        between pages.
+
+    FrequentPlate:
+      type: object
+      description: One plate of View 7 and how often it was met in the time range (D29)
+      required: [plate, alertId, encounters, days, detections, firstSeenAt, lastSeenAt]
+      properties:
+        plate: { type: string, description: 'Plate number as stored - not re-validated in responses (OCR source)' }
+        alertId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Alert of this plate in the account, null when there is none (D14)
+        encounters: { type: integer, description: 'Runs of detections with no gap longer than 60 minutes' }
+        days: { type: integer, description: 'Calendar days (Europe/Warsaw) with at least one detection' }
+        detections: { type: integer, description: 'All detections counted, for comparison with encounters' }
+        firstSeenAt: { type: string, format: date-time, description: 'First detection in the time range' }
+        lastSeenAt: { type: string, format: date-time, description: 'Last detection in the time range' }
+
+    FrequentPlatePage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FrequentPlate' }
+        page: { $ref: '#/components/schemas/PageMeta' }
 
     TrackPoint:
       type: object

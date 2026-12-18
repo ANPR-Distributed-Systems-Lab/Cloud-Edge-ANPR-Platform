@@ -1,16 +1,23 @@
 package com.anpr.operations.internal.detections;
 
+import com.anpr.operations.config.FrequentPlatesProperties;
 import com.anpr.operations.internal.alerts.AlertService;
 import com.anpr.operations.internal.detections.model.Detection;
 import com.anpr.operations.internal.detections.model.DetectionFilter;
 import com.anpr.operations.internal.detections.model.DetectionWithAlert;
+import com.anpr.operations.internal.detections.model.FrequencyQuery;
 import com.anpr.operations.internal.detections.model.ImagePoint;
+import com.anpr.operations.internal.detections.model.PlateFrequency;
 import com.anpr.operations.internal.detections.repository.DetectionRepository;
 import com.anpr.operations.internal.detections.repository.DetectionSpecification;
+import com.anpr.operations.internal.detections.repository.PlateFrequencyRow;
 import com.anpr.operations.internal.detections.repository.PlateSuggestionRow;
 import com.anpr.operations.internal.devices.DevicePairingService;
 import com.anpr.operations.shared.error.ErrorCodes;
+import com.anpr.operations.shared.error.FieldCodes;
+import com.anpr.operations.shared.error.FieldViolation;
 import com.anpr.operations.shared.error.NotFoundException;
+import com.anpr.operations.shared.error.ValidationException;
 import com.anpr.operations.shared.geo.Wgs84;
 import com.anpr.operations.shared.security.CurrentAccount;
 import com.anpr.operations.shared.time.TimeRange;
@@ -23,7 +30,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,10 +42,14 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class DetectionService {
+    /** Contract (D29): the time range of View 7 spans at most 90 days. */
+    static final Duration MAX_FREQUENCY_RANGE = Duration.ofDays(90);
+
     private final DetectionRepository detectionRepository;
     private final DevicePairingService pairingService;
     private final AlertService alertService;
     private final CurrentAccount currentAccount;
+    private final FrequentPlatesProperties frequentPlates;
 
     /** A detection as the device reported it, before the owner is known. */
     public record NewDetection(UUID detectionId, String plate, OffsetDateTime detectedAt, double lat, double lon,
@@ -91,6 +104,35 @@ public class DetectionService {
 
         Page<Detection> page = detectionRepository.findAll(spec, pageable);
         return new PageImpl<>(withAlerts(accountId, page.getContent()), pageable, page.getTotalElements());
+    }
+
+    /** View 7: plates of the caller's account ranked by how often the device met them (D29). */
+    @Transactional(readOnly = true)
+    public Page<PlateFrequency> plateFrequencies(FrequencyQuery query, Pageable pageable) {
+        TimeRange period = query.period();
+        if (period.isLongerThan(MAX_FREQUENCY_RANGE)) {
+            throw ValidationException.of(
+                    new FieldViolation("to", FieldCodes.RANGE.name(), "The time range may span at most 90 days"));
+        }
+        UUID accountId = currentAccount.id();
+        double minOcrConfidence = frequentPlates.minOcrConfidence();
+        long gapSeconds = frequentPlates.encounterGap().toSeconds();
+        String timeZone = frequentPlates.timeZone().getId();
+
+        List<PlateFrequencyRow> rows = detectionRepository.findPlateFrequencies(accountId, period.from(),
+                period.to(), minOcrConfidence, gapSeconds, timeZone, query.minEncounters(), query.order().name(),
+                pageable.getPageSize(), pageable.getOffset());
+        long total = detectionRepository.countFrequentPlates(accountId, period.from(), period.to(), minOcrConfidence,
+                gapSeconds, timeZone, query.minEncounters());
+
+        Map<String, UUID> alertIds = alertService.alertIdsByPlate(accountId,
+                rows.stream().map(PlateFrequencyRow::getPlate).collect(Collectors.toSet()));
+        List<PlateFrequency> plates = rows.stream()
+                .map(row -> new PlateFrequency(row.getPlate(), alertIds.get(row.getPlate()), row.getEncounters(),
+                        row.getDays(), row.getDetections(), row.getFirstSeenAt().atOffset(ZoneOffset.UTC),
+                        row.getLastSeenAt().atOffset(ZoneOffset.UTC)))
+                .toList();
+        return new PageImpl<>(plates, pageable, total);
     }
 
     /** View 1: distinct plates of the caller's account by prefix, most recently detected first. */

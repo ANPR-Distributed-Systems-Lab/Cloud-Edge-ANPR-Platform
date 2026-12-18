@@ -195,26 +195,19 @@
     fill-opacity: 0.05;
   }
 
-  /* The turning beam and two rings inside the circle. */
-  .radar {
+  /* Two rings inside the circle. */
+  .rings {
     border-radius: 50%;
-    background:
-      radial-gradient(
-        closest-side,
-        transparent 33%,
-        var(--radar-ring) 33.5% 34%,
-        transparent 34.5% 66%,
-        var(--radar-ring) 66.5% 67%,
-        transparent 67.5%
-      ),
-      conic-gradient(
-        from var(--radar-angle),
-        transparent 75%,
-        color-mix(in srgb, var(--app-color-radar) 35%, transparent)
-      );
-    animation: radar-sweep 4s linear infinite;
+    background: radial-gradient(
+      closest-side,
+      transparent 33%,
+      var(--ring) 33.5% 34%,
+      transparent 34.5% 66%,
+      var(--ring) 66.5% 67%,
+      transparent 67.5%
+    );
 
-    --radar-ring: color-mix(in srgb, var(--app-color-radar) 25%, transparent);
+    --ring: color-mix(in srgb, var(--app-color-radar) 25%, transparent);
   }
 
   /* The device: a filled dot with a pulsing ring. */
@@ -334,22 +327,8 @@
   }
 }
 
-/* Registered, as only a typed property can be animated. */
-@property --radar-angle {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
-
-@keyframes radar-sweep {
-  to {
-    --radar-angle: 360deg;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .detection-map .vehicle,
-  .detection-map .radar {
+  .detection-map .vehicle {
     animation: none;
   }
 }

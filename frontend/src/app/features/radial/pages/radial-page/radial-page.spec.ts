@@ -356,23 +356,23 @@ describe('RadialPage', () => {
     expect(text()).not.toContain('Loading');
   });
 
-  it('turns one radar over the circle, as large as the circle, and none when it is wrong', async () => {
-    const radars = () => fixture.nativeElement.querySelectorAll('.map .radar');
+  it('puts the rings over the circle, as large as the circle, and none when it is wrong', async () => {
+    const rings = () => fixture.nativeElement.querySelectorAll('.map .rings');
     await doubleClick('.map');
     for (const radius of ['500', '1000']) {
       fill('radius', radius);
       await render();
 
-      expect(radars().length).toBe(1);
+      expect(rings().length).toBe(1);
       // The outline is written as 'M x,y a radius,...'; Leaflet rounds both to whole pixels.
       const drawnRadius = Number(/a(\d+),/.exec(circle()!)![1]);
-      const difference = parseFloat(radars()[0].style.width) - 2 * drawnRadius;
+      const difference = parseFloat(rings()[0].style.width) - 2 * drawnRadius;
       expect(Math.abs(difference)).toBeLessThanOrEqual(2);
     }
 
     fill('radius', '10');
     await render();
-    expect(radars().length).toBe(0);
+    expect(rings().length).toBe(0);
   });
 
   it('keeps the point and the result after a single click, as to close a popup', async () => {

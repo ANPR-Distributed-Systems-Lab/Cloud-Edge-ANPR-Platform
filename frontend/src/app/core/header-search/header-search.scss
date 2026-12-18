@@ -1,0 +1,42 @@
+:host {
+  display: block;
+}
+
+form {
+  position: relative;
+}
+
+input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border);
+  border-radius: 0;
+  background: var(--app-color-input);
+  color: var(--app-color-brand);
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+
+  &:focus {
+    outline: none;
+    border-color: var(--app-color-accent);
+    box-shadow: 0 0 0 3px var(--app-color-accent-soft);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--app-color-error);
+  }
+}
+
+/* The bar has no room for a text: the frame turns red, and a screen reader reads the reason. */
+.error {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

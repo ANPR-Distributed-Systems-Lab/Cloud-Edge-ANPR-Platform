@@ -1,0 +1,19 @@
+<form role="search" (submit)="submit($event, field)">
+  <input
+    #field
+    type="text"
+    placeholder="Search plate"
+    aria-label="Search plate"
+    autocomplete="off"
+    autocapitalize="characters"
+    spellcheck="false"
+    [attr.aria-invalid]="invalid()"
+    [attr.aria-describedby]="invalid() ? 'header-search-error' : null"
+    (input)="invalid.set(false)"
+  />
+  @if (invalid()) {
+    <span class="error" id="header-search-error" role="alert">
+      Enter 2 to 10 letters and digits.
+    </span>
+  }
+</form>

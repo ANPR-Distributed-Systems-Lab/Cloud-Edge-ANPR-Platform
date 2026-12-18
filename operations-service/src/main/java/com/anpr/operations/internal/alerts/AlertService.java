@@ -1,5 +1,6 @@
 package com.anpr.operations.internal.alerts;
 
+import com.anpr.operations.internal.accounts.AccountService;
 import com.anpr.operations.internal.alerts.model.Alert;
 import com.anpr.operations.internal.alerts.model.AlertFilter;
 import com.anpr.operations.internal.alerts.repository.AlertRepository;
@@ -43,11 +44,14 @@ public class AlertService {
     private final CurrentAccount currentAccount;
     private final Clock clock;
     private final DevicePairingService pairingService;
+    private final AccountService accountService;
     private final EntityManager entityManager;
 
     @Transactional
     public Alert create(String plate, String alertText) {
         UUID accountId = currentAccount.id();
+        // alerts.account_id references accounts: an account may set an alert before it pairs any device.
+        accountService.ensureExists(accountId);
         if (alertRepository.existsByAccountIdAndPlate(accountId, plate)) {
             throw new ConflictException(ErrorCodes.ALERT_ALREADY_EXISTS, "Alert for this plate already exists");
         }

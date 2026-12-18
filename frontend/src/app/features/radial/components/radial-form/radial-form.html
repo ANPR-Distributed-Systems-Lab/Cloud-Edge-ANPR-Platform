@@ -53,13 +53,15 @@
 
   <div class="field">
     <label for="from">From</label>
-    <input
-      id="from"
-      type="datetime-local"
-      formControlName="from"
-      [attr.aria-invalid]="form.controls.from.touched && form.controls.from.invalid"
-      aria-describedby="from-error"
-    />
+    <app-date-time-picker label="From">
+      <input
+        id="from"
+        type="datetime-local"
+        formControlName="from"
+        [attr.aria-invalid]="form.controls.from.touched && form.controls.from.invalid"
+        aria-describedby="from-error"
+      />
+    </app-date-time-picker>
     <p class="error" id="from-error">
       @if (form.controls.from.touched && form.controls.from.invalid) {
         Enter a date and time.
@@ -69,13 +71,15 @@
 
   <div class="field">
     <label for="to">To</label>
-    <input
-      id="to"
-      type="datetime-local"
-      formControlName="to"
-      [attr.aria-invalid]="form.controls.to.touched && form.controls.to.invalid"
-      aria-describedby="to-error"
-    />
+    <app-date-time-picker label="To">
+      <input
+        id="to"
+        type="datetime-local"
+        formControlName="to"
+        [attr.aria-invalid]="form.controls.to.touched && form.controls.to.invalid"
+        aria-describedby="to-error"
+      />
+    </app-date-time-picker>
     <p class="error" id="to-error">
       @if (form.controls.to.touched && form.controls.to.invalid) {
         Enter a date and time.

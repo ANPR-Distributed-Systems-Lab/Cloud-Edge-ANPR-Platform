@@ -27,6 +27,7 @@ import {
 import { DetectionsService } from '../../../../api/generated/operations';
 import { QUIET_TRANSIENT_ERRORS } from '../../../../core/error.interceptor';
 import { isPlate, normalizePlate } from '../../../../shared/util/plate';
+import { DateTimePicker } from '../../../../shared/date-time-picker/date-time-picker';
 
 const SUGGESTION_DELAY_MS = 250;
 const MAX_SUGGESTIONS = 10;
@@ -64,7 +65,7 @@ function timeOrder(form: AbstractControl): ValidationErrors | null {
 /** View 1: the plate and the time range to search for. */
 @Component({
   selector: 'app-search-form',
-  imports: [ReactiveFormsModule],
+  imports: [DateTimePicker, ReactiveFormsModule],
   templateUrl: './search-form.html',
   styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

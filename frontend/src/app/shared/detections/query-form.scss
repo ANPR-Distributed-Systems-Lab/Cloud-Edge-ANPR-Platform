@@ -55,6 +55,11 @@ input {
   }
 }
 
+/* app-date-time-picker has a button and a calendar of its own. */
+[type='datetime-local']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
 /* In line with the inputs, which sit under their labels. */
 button {
   margin-top: 1.35rem;

@@ -4,7 +4,7 @@
     <input
       id="plate"
       list="plate-suggestions"
-      placeholder="SG810AJ"
+      placeholder="SB052EW"
       formControlName="plate"
       autocomplete="off"
       autocapitalize="characters"
@@ -26,12 +26,16 @@
 
   <div class="field">
     <label for="from">From</label>
-    <input id="from" type="datetime-local" formControlName="from" />
+    <app-date-time-picker label="From" clearable>
+      <input id="from" type="datetime-local" formControlName="from" />
+    </app-date-time-picker>
   </div>
 
   <div class="field">
     <label for="to">To</label>
-    <input id="to" type="datetime-local" formControlName="to" />
+    <app-date-time-picker label="To" clearable>
+      <input id="to" type="datetime-local" formControlName="to" />
+    </app-date-time-picker>
   </div>
 
   <button type="submit">Search</button>

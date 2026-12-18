@@ -6,6 +6,7 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { DateTimePicker } from '../../../../shared/date-time-picker/date-time-picker';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -55,7 +56,7 @@ function timeRange(form: AbstractControl): ValidationErrors | null {
 /** View 7: the time range in which to count the encounters. */
 @Component({
   selector: 'app-frequent-form',
-  imports: [ReactiveFormsModule],
+  imports: [DateTimePicker, ReactiveFormsModule],
   templateUrl: './frequent-form.html',
   styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

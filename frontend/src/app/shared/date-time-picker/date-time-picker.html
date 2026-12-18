@@ -1,0 +1,108 @@
+<ng-content />
+
+<button
+  #toggleButton
+  type="button"
+  class="toggle"
+  aria-haspopup="dialog"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="label() + ': open the calendar'"
+  (click)="toggle()"
+>
+  <lucide-icon [img]="icons.CalendarDays" [size]="18" [strokeWidth]="1.5" aria-hidden="true" />
+</button>
+
+@if (open()) {
+  <!-- Takes the focus of a click on its empty places, so Escape still works. -->
+  <div
+    #popup
+    class="popup"
+    role="dialog"
+    tabindex="-1"
+    [class.aligned-right]="alignedRight()"
+    [attr.aria-label]="label() + ': date and time'"
+  >
+    <div class="month">
+      <button type="button" aria-label="Previous month" (click)="showMonth(-1)">
+        <lucide-icon [img]="icons.ChevronLeft" [size]="18" [strokeWidth]="1.5" aria-hidden="true" />
+      </button>
+      <span aria-live="polite">{{ month() + '-01T00:00Z' | date: 'MMMM y' : 'UTC' }}</span>
+      <button type="button" aria-label="Next month" (click)="showMonth(1)">
+        <lucide-icon
+          [img]="icons.ChevronRight"
+          [size]="18"
+          [strokeWidth]="1.5"
+          aria-hidden="true"
+        />
+      </button>
+    </div>
+
+    <table role="grid" (keydown)="moveByKey($event)">
+      <thead>
+        <tr>
+          @for (day of weeks()[0]; track day) {
+            <th scope="col" [attr.aria-label]="day + 'T00:00Z' | date: 'EEEE' : 'UTC'">
+              {{ day + 'T00:00Z' | date: 'EEEEEE' : 'UTC' }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (week of weeks(); track week[0]) {
+          <tr>
+            @for (day of week; track day) {
+              <td role="gridcell" [attr.aria-selected]="day === selected()">
+                <button
+                  type="button"
+                  class="day"
+                  [class.other-month]="!day.startsWith(month())"
+                  [class.today]="day === today()"
+                  [class.selected]="day === selected()"
+                  [attr.aria-current]="day === today() ? 'date' : null"
+                  [attr.aria-label]="day + 'T00:00Z' | date: 'EEEE, d MMMM y' : 'UTC'"
+                  [tabindex]="day === active() ? 0 : -1"
+                  (click)="pick(day)"
+                >
+                  {{ day + 'T00:00Z' | date: 'd' : 'UTC' }}
+                </button>
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+
+    <div class="time">
+      <span class="time-label">Time</span>
+      @for (part of timeParts(); track part.name; let first = $first) {
+        <input
+          #box
+          type="text"
+          inputmode="numeric"
+          maxlength="2"
+          autocomplete="off"
+          role="spinbutton"
+          aria-valuemin="0"
+          [attr.aria-label]="part.name"
+          [attr.aria-valuemax]="part.size - 1"
+          [attr.aria-valuenow]="part.value()"
+          [value]="part.text"
+          (focus)="box.select()"
+          (change)="typeTime(part, box)"
+          (keydown)="timeKey(part, $event, box)"
+        />
+        @if (first) {
+          <span aria-hidden="true">:</span>
+        }
+      }
+    </div>
+
+    <div class="actions">
+      @if (clearable()) {
+        <button type="button" (click)="clear()">Clear</button>
+      }
+      <button type="button" (click)="now()">Now</button>
+      <button type="button" class="done" (click)="close()">Done</button>
+    </div>
+  </div>
+}

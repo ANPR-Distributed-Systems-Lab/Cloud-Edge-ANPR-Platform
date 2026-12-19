@@ -1,6 +1,7 @@
 package com.anpr.operations.internal.alerts;
 
 import com.anpr.operations.TestcontainersConfiguration;
+import com.anpr.operations.internal.accounts.AccountService;
 import com.anpr.operations.internal.alerts.model.Alert;
 import com.anpr.operations.internal.alerts.repository.AlertRepository;
 import org.junit.jupiter.api.Test;
@@ -31,9 +32,14 @@ class DatabaseErrorDetailIT {
     @Autowired
     private AlertRepository alertRepository;
 
+    @Autowired
+    private AccountService accountService;
+
     @Test
     void constraintViolationNamesTheConstraintButNotTheValues() {
         UUID account = UUID.randomUUID();
+        // Without the account row the insert would fail on the foreign key, not on the checked constraint.
+        accountService.ensureExists(account);
         alertRepository.saveAndFlush(Alert.create(account, PLATE, null, OffsetDateTime.now()));
 
         DataIntegrityViolationException error = catchThrowableOfType(DataIntegrityViolationException.class,

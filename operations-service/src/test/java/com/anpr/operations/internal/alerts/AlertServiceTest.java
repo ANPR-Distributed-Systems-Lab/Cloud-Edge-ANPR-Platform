@@ -1,5 +1,6 @@
 package com.anpr.operations.internal.alerts;
 
+import com.anpr.operations.internal.accounts.AccountService;
 import com.anpr.operations.internal.alerts.model.Alert;
 import com.anpr.operations.internal.alerts.model.AlertFilter;
 import com.anpr.operations.internal.alerts.repository.AlertRepository;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -40,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -61,6 +64,9 @@ class AlertServiceTest {
     private DevicePairingService pairingService;
 
     @Mock
+    private AccountService accountService;
+
+    @Mock
     private EntityManager entityManager;
 
     private AlertService alertService;
@@ -68,7 +74,8 @@ class AlertServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        alertService = new AlertService(alertRepository, currentAccount, clock, pairingService, entityManager);
+        alertService = new AlertService(alertRepository, currentAccount, clock, pairingService, accountService,
+                entityManager);
         lenient().when(currentAccount.id()).thenReturn(ACCOUNT_ID);
     }
 
@@ -82,6 +89,18 @@ class AlertServiceTest {
         assertThat(created.getAccountId()).isEqualTo(ACCOUNT_ID);
         assertThat(created.getPlate()).isEqualTo("WA12345");
         assertThat(created.getCreatedAt()).isEqualTo(OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void createStoresTheAccountBeforeTheAlertThatReferencesIt() {
+        when(alertRepository.existsByAccountIdAndPlate(ACCOUNT_ID, "WA12345")).thenReturn(false);
+        when(alertRepository.saveAndFlush(any(Alert.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        alertService.create("WA12345", null);
+
+        InOrder order = inOrder(accountService, alertRepository);
+        order.verify(accountService).ensureExists(ACCOUNT_ID);
+        order.verify(alertRepository).saveAndFlush(any(Alert.class));
     }
 
     @Test

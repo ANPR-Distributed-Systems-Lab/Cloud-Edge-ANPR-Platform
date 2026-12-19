@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -20,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -52,6 +54,9 @@ class AlertsControllerIT {
     @Autowired
     private DetectionService detectionService;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void createAlertReturns201() throws Exception {
         String account = UUID.randomUUID().toString();
@@ -66,6 +71,16 @@ class AlertsControllerIT {
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.plate").value("WA12345"))
                 .andExpect(jsonPath("$.version").value(0));
+    }
+
+    @Test
+    void alertOfAnAccountWithNoPairedDeviceStoresTheAccount() throws Exception {
+        String account = UUID.randomUUID().toString();
+
+        createAlert(account, "WA12345");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM accounts WHERE account_id = ?", Integer.class,
+                UUID.fromString(account))).isEqualTo(1);
     }
 
     @Test

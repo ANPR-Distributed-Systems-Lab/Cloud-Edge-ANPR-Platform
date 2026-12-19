@@ -76,15 +76,17 @@ class FrequentPlatesIT {
     }
 
     @Test
-    void detectionsReadWithLowConfidenceAreLeftOut() throws Exception {
+    void detectionsReadWithLowConfidenceCountLikeTheOthers() throws Exception {
         UUID account = UUID.randomUUID();
-        store(account, detection("WA30001", T0, 0.79), detection("WA30002", T0, 0.8),
-                detection("WA30002", T0.plusHours(1), 0.79));
+        // The device decides which reads it sends; the 0.5 read also keeps WA30001 in one encounter.
+        store(account, detection("WA30001", T0), detection("WA30001", T0.plusMinutes(40), 0.5),
+                detection("WA30001", T0.plusMinutes(80)), detection("WA30002", T0, 0.5));
 
         mockMvc.perform(frequentPlates(account))
-                .andExpect(jsonPath("$.items[*].plate", contains("WA30002")))
-                .andExpect(jsonPath("$.items[0].detections").value(1))
-                .andExpect(jsonPath("$.page.totalElements").value(1));
+                .andExpect(jsonPath("$.items[*].plate", contains("WA30001", "WA30002")))
+                .andExpect(jsonPath("$.items[*].encounters", contains(1, 1)))
+                .andExpect(jsonPath("$.items[*].detections", contains(3, 1)))
+                .andExpect(jsonPath("$.page.totalElements").value(2));
     }
 
     @Test

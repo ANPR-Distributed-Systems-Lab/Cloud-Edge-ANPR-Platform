@@ -1,4 +1,4 @@
-# Views 1–6 specification (source of truth)
+# Views 1–7 specification (source of truth)
 
 Content translated from the architecture diagram `Inżynierka (2).drawio` (as of 12.10.2026).
 
@@ -15,6 +15,7 @@ Content translated from the architecture diagram `Inżynierka (2).drawio` (as of
 | 4 | MS1 Device-Management-Service | DynamoDB | Angular |
 | 5 | MS1 Device-Management-Service | DynamoDB | Angular |
 | 6 | MS2 Alerts-And-Views-Service | PostgreSQL | Angular |
+| 7 | MS2 Alerts-And-Views-Service | PostgreSQL | Angular |
 
 ---
 
@@ -112,10 +113,31 @@ Content translated from the architecture diagram `Inżynierka (2).drawio` (as of
 
 ---
 
+## View 7: Frequently met vehicles
+
+**Functional description:**
+- A ranking of the plates the device met most often in a chosen time range (at most 90 days), to see who is
+  regularly around the vehicle.
+- An encounter is a run of detections of one plate with no gap longer than 60 minutes; the list shows encounters,
+  the number of days with a detection, all detections, and the first and last detection. Wanted plates are marked.
+- Sortable by encounters, days and the last detection; paginated (at most 100 per page).
+- Can leave out the plates met fewer than a chosen number of times (at least 1), so cars seen once do not fill the
+  pages; the number of results counts only the plates left.
+- Clicking a plate opens its history in View 1 (map and list of detections) for the same time range.
+
+**Response payload:**
+- plate, alert_id, encounters, days, detections, first_seen_at, last_seen_at
+
+**Indexing requirements (PostgreSQL / PostGIS optimisation):**
+- The time range is read with the existing composite index (account_id, detected_at); the grouping by plate is done
+  on the rows of that range, so no new index is needed.
+
+---
+
 ## Deviations
 
 Proposed deviations of the implementation from the diagram. Status: `proposed` (waiting for team approval) / `agreed`.
-In the OpenAPI contracts they are referenced as `D1`–`D28` (without the `#` sign, which starts a comment in YAML).
+In the OpenAPI contracts they are referenced as `D1`–`D29` (without the `#` sign, which starts a comment in YAML).
 
 | No. | Diagram | Implementation | Justification | Status |
 |---|---|---|---|---|
@@ -147,6 +169,7 @@ In the OpenAPI contracts they are referenced as `D1`–`D28` (without the `#` si
 | D26 | View 3: detections searched by B-Tree (`account_id`) and B-Tree (`datetime`) | The Live Feed follows the order in which detections were stored, not `datetime`: column `ingested_at` (time of the storing transaction), opaque cursor `(ingested_at, detection_id)`, index `(account_id, ingested_at, detection_id)`; only detections stored at least 2 s before the request are returned (Known limitations, 1) | Detections buffered offline on the device (store-and-forward) arrive late with an old `datetime`; a cursor over `datetime` would skip them | proposed |
 | D27 | View 3 without limits | At most 50 detections per response, `hasMore` tells to call again at once with `nextCursor`; route window `windowMinutes` 1-60 (default 20); the route keeps at most one point per 10 s (the last fix of each), so at most 360 points | The dashboard polls every few seconds: each response must stay small however many detections or GPS fixes arrived (the device sends up to one fix per second) | proposed |
 | D28 | Detections and device positions: only the fields listed in "Response payload" | Every field of the edge events is stored and returned, also those no view uses yet: `corners` (four plate corners on the photo, normalized 0-1, clockwise from the top left), `accuracyM` and `fixAgeMs` (GPS quality of the detection), and in route points `locationId`, `accuracyM`, `speedMps`, `headingDeg`; `frameId` is not stored, because `imageKey` already names the frame. Detections stored before return an empty `corners` and no GPS quality fields | The frontend can draw the plate box on the photo and judge the quality of a position without another contract change; fields are only added (backward compatible) | proposed |
+| D29 | No view of frequently met vehicles | View 7: `GET /api/v1/detections/frequent-plates`, plates ranked by encounters (detections of one plate with no gap longer than 60 minutes count once), days and the last detection, optionally only plates met at least `minEncounters` times; time range required, at most 90 days | Shows who is regularly around the vehicle; counting encounters instead of detections keeps a car seen in a jam or on a car park from topping the list | proposed |
 
 ---
 

@@ -4,6 +4,8 @@ import com.anpr.operations.api.generated.DetectionsApi;
 import com.anpr.operations.api.generated.model.DetectionPage;
 import com.anpr.operations.api.generated.model.DetectionResponse;
 import com.anpr.operations.api.generated.model.DetectionSortField;
+import com.anpr.operations.api.generated.model.FrequentPlatePage;
+import com.anpr.operations.api.generated.model.FrequentPlateSortField;
 import com.anpr.operations.api.generated.model.LiveFeedResponse;
 import com.anpr.operations.api.generated.model.PlateSuggestionList;
 import com.anpr.operations.api.generated.model.RadialAnalysisResponse;
@@ -40,6 +42,13 @@ public class DetectionsController implements DetectionsApi {
     public ResponseEntity<RadialAnalysisResponse> analyzeRadius(Double lat, Double lon, Integer radiusMeters,
                                                                 OffsetDateTime from, OffsetDateTime to) {
         return facade.radialAnalysis(lat, lon, radiusMeters, from, to);
+    }
+
+    @Override
+    public ResponseEntity<FrequentPlatePage> findFrequentPlates(OffsetDateTime from, OffsetDateTime to, Integer page,
+                                                                Integer size, FrequentPlateSortField sort,
+                                                                Integer minEncounters) {
+        return facade.findFrequentPlates(from, to, page, size, sort, minEncounters);
     }
 
     /** View 3. */

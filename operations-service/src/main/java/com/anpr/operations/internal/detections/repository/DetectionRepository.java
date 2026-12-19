@@ -74,4 +74,53 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
             """, nativeQuery = true)
     List<Detection> findWithinRadius(UUID accountId, double lat, double lon, int radiusMeters,
                                      OffsetDateTime from, OffsetDateTime to, int limit);
+
+    /**
+     * View 7 (D29): plates of the account in the range, counted in encounters (runs of detections of a plate with no
+     * gap longer than gapSeconds), calendar days in timeZone and detections. Shared by the list and its count, so
+     * both always see the same plates.
+     */
+    String PLATE_FREQUENCIES = """
+            WITH counted AS (
+                SELECT plate, detected_at,
+                       coalesce(detected_at - lag(detected_at) OVER (PARTITION BY plate ORDER BY detected_at)
+                                > make_interval(secs => :gapSeconds), true) AS starts_encounter
+                FROM detections
+                WHERE account_id = :accountId AND detected_at >= :from AND detected_at < :to
+            ), plates AS (
+                SELECT plate,
+                       count(*) FILTER (WHERE starts_encounter) AS encounters,
+                       count(DISTINCT (detected_at AT TIME ZONE :timeZone)::date) AS days,
+                       count(*) AS detections,
+                       min(detected_at) AS first_seen_at,
+                       max(detected_at) AS last_seen_at
+                FROM counted
+                GROUP BY plate
+            )
+            """;
+
+    /**
+     * View 7: the plates met at least minEncounters times. sort is a PlateFrequencyOrder name; a column cannot be a
+     * parameter, so it picks the order in CASE. Ties go by plate, so pages do not overlap.
+     */
+    @Query(value = PLATE_FREQUENCIES + """
+            SELECT plate AS "plate", encounters AS "encounters", days AS "days", detections AS "detections",
+                   first_seen_at AS "firstSeenAt", last_seen_at AS "lastSeenAt"
+            FROM plates
+            WHERE encounters >= :minEncounters
+            ORDER BY CASE :sort WHEN 'ENCOUNTERS' THEN encounters WHEN 'DAYS' THEN days END DESC,
+                     CASE WHEN :sort = 'LAST_SEEN' THEN last_seen_at END DESC,
+                     plate
+            LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<PlateFrequencyRow> findPlateFrequencies(UUID accountId, OffsetDateTime from, OffsetDateTime to,
+                                                 long gapSeconds, String timeZone, long minEncounters,
+                                                 String sort, int limit, long offset);
+
+    /** How many plates findPlateFrequencies finds in all, for the pages of View 7. */
+    @Query(value = PLATE_FREQUENCIES + """
+            SELECT count(*) FROM plates WHERE encounters >= :minEncounters
+            """, nativeQuery = true)
+    long countFrequentPlates(UUID accountId, OffsetDateTime from, OffsetDateTime to, long gapSeconds,
+                             String timeZone, long minEncounters);
 }

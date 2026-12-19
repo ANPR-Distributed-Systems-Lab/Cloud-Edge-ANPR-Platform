@@ -35,3 +35,8 @@ app:
       images-bucket: ${IMAGES_BUCKET:}
       # Long enough to look at a page of results, short enough that a copied link soon stops working.
       image-url-validity: 15m
+  frequent-plates:
+    # A longer gap between two detections of one plate starts a new encounter (View 7, D29).
+    encounter-gap: 60m
+    # Calendar days of View 7 are counted in this zone, the zone of the users.
+    time-zone: Europe/Warsaw

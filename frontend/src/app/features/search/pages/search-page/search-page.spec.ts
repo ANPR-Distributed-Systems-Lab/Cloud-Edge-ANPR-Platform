@@ -5,6 +5,7 @@ import {
   TestRequest,
 } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import * as L from 'leaflet';
 import { DetectionPage, DetectionResponse, provideApi } from '../../../../api/generated/operations';
 import { errorInterceptor } from '../../../../core/error.interceptor';
@@ -34,14 +35,26 @@ function pageOf(plates: string[], page = 0, totalPages = 1): DetectionPage {
 describe('SearchPage', () => {
   let fixture: ComponentFixture<SearchPage>;
   let http: HttpTestingController;
+  /** The query of the address the page is opened with. */
+  let address: Record<string, string>;
 
   beforeEach(async () => {
+    address = {};
     TestBed.configureTestingModule({
       imports: [SearchPage],
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
         provideApi(''),
+        {
+          provide: ActivatedRoute,
+          // Read when the page is created, so each test can open it with its own address.
+          useValue: {
+            get snapshot() {
+              return { queryParamMap: convertToParamMap(address) };
+            },
+          },
+        },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -192,6 +205,61 @@ describe('SearchPage', () => {
       size: '50',
       sort: 'DETECTED_AT',
       direction: 'DESC',
+    });
+  });
+
+  describe('opened with a search in the address', () => {
+    async function open(query: Record<string, string>): Promise<void> {
+      address = query;
+      fixture = TestBed.createComponent(SearchPage);
+      await render();
+    }
+
+    function field(id: string): string {
+      return fixture.nativeElement.querySelector(`#${id}`).value;
+    }
+
+    it('fills the form and searches right away, newest first', async () => {
+      await open({
+        plate: 'WA10234',
+        from: '2026-11-17T12:00:00.000Z',
+        to: '2026-12-17T12:00:00.000Z',
+      });
+
+      expect(sentParams(request())).toEqual({
+        plate: 'WA10234',
+        from: '2026-11-17T12:00:00.000Z',
+        to: '2026-12-17T12:00:00.000Z',
+        page: '0',
+        size: '50',
+        sort: 'DETECTED_AT',
+        direction: 'DESC',
+      });
+      expect(field('plate')).toBe('WA10234');
+      // The local time of the browser, as the field shows it.
+      expect(new Date(field('from')).toISOString()).toBe('2026-11-17T12:00:00.000Z');
+      expect(new Date(field('to')).toISOString()).toBe('2026-12-17T12:00:00.000Z');
+    });
+
+    it('skips a value it cannot read and searches with the rest', async () => {
+      await open({ plate: 'WA-1!', from: 'yesterday', to: '2026-12-17T12:00:00.000Z' });
+
+      expect(sentParams(request())).toEqual({
+        to: '2026-12-17T12:00:00.000Z',
+        page: '0',
+        size: '50',
+        sort: 'DETECTED_AT',
+        direction: 'DESC',
+      });
+      expect(field('plate')).toBe('');
+      expect(field('from')).toBe('');
+    });
+
+    it('waits for the search when nothing in the address can be read', async () => {
+      await open({ plate: '!', from: 'soon' });
+
+      http.expectNone((sent) => sent.url === PATH);
+      expect(text()).toContain('Search by plate, by time or by both.');
     });
   });
 

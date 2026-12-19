@@ -75,6 +75,22 @@
           </li>
           <li>
             <a
+              routerLink="/frequent"
+              routerLinkActive="active"
+              #frequent="routerLinkActive"
+              ariaCurrentWhenActive="page"
+            >
+              <lucide-icon
+                [img]="frequent.isActive ? icons.FolderOpen : icons.Folder"
+                [size]="18"
+                [strokeWidth]="1.25"
+                aria-hidden="true"
+              />
+              Frequent vehicles
+            </a>
+          </li>
+          <li>
+            <a
               routerLink="/alerts"
               routerLinkActive="active"
               #alerts="routerLinkActive"

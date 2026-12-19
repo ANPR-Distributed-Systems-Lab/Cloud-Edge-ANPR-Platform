@@ -1,16 +1,18 @@
-<form role="search" (submit)="submit($event, field)">
-  <input
-    #field
-    type="text"
-    placeholder="Search plate"
-    aria-label="Search plate"
-    autocomplete="off"
-    autocapitalize="characters"
-    spellcheck="false"
-    [attr.aria-invalid]="invalid()"
-    [attr.aria-describedby]="invalid() ? 'header-search-error' : null"
-    (input)="invalid.set(false)"
-  />
+<form role="search" (submit)="submit($event, field.value)">
+  <app-plate-suggest [field]="field" (picked)="search($event)">
+    <input
+      #field
+      type="text"
+      placeholder="Search plate"
+      aria-label="Search plate"
+      autocomplete="off"
+      autocapitalize="characters"
+      spellcheck="false"
+      [attr.aria-invalid]="invalid()"
+      [attr.aria-describedby]="invalid() ? 'header-search-error' : null"
+      (input)="invalid.set(false)"
+    />
+  </app-plate-suggest>
   @if (invalid()) {
     <span class="error" id="header-search-error" role="alert">
       Enter 2 to 10 letters and digits.

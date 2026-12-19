@@ -1,4 +1,3 @@
-import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,32 +7,15 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   NonNullableFormBuilder,
   ReactiveFormsModule,
   ValidationErrors,
 } from '@angular/forms';
-import {
-  catchError,
-  debounceTime,
-  distinctUntilChanged,
-  map,
-  Observable,
-  of,
-  switchMap,
-} from 'rxjs';
-import { DetectionsService } from '../../../../api/generated/operations';
-import { QUIET_TRANSIENT_ERRORS } from '../../../../core/error.interceptor';
 import { isPlate, normalizePlate } from '../../../../shared/util/plate';
+import { PlateSuggest } from '../../../../shared/plate-suggest/plate-suggest';
 import { DateTimePicker } from '../../../../shared/date-time-picker/date-time-picker';
-
-const SUGGESTION_DELAY_MS = 250;
-const MAX_SUGGESTIONS = 10;
-
-// The suggestions only help with typing; the search works without them, so it stays quiet.
-const QUIET = { context: new HttpContext().set(QUIET_TRANSIENT_ERRORS, true) };
 
 /** What to look for, with the times in ISO format; a missing part does not narrow the search. */
 export interface SearchQuery {
@@ -65,14 +47,13 @@ function timeOrder(form: AbstractControl): ValidationErrors | null {
 /** View 1: the plate and the time range to search for. */
 @Component({
   selector: 'app-search-form',
-  imports: [DateTimePicker, ReactiveFormsModule],
+  imports: [DateTimePicker, PlateSuggest, ReactiveFormsModule],
   templateUrl: './search-form.html',
   styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchForm implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
-  private readonly detectionsService = inject(DetectionsService);
 
   /** What the form shows when it opens, e.g. a search linked from another view. */
   readonly initial = input<SearchQuery | null>(null);
@@ -83,17 +64,6 @@ export class SearchForm implements OnInit {
     { validators: timeOrder },
   );
   protected readonly unfinishedDate = signal(false);
-  /** Plates that start with what is typed, the most recently detected first. */
-  protected readonly suggestions = toSignal(
-    this.form.controls.plate.valueChanges.pipe(
-      map(normalizePlate),
-      debounceTime(SUGGESTION_DELAY_MS),
-      distinctUntilChanged(),
-      // A newer text cancels the request for the older one. The API takes from 2 characters.
-      switchMap((prefix) => (isPlate(prefix) ? this.suggest(prefix) : of([]))),
-    ),
-    { initialValue: [] },
-  );
 
   ngOnInit(): void {
     const initial = this.initial();
@@ -104,14 +74,6 @@ export class SearchForm implements OnInit {
         to: toInputValue(initial.to),
       });
     }
-  }
-
-  private suggest(prefix: string): Observable<string[]> {
-    return this.detectionsService.suggestPlates(prefix, MAX_SUGGESTIONS, 'body', false, QUIET).pipe(
-      map((found) => found.items.map((item) => item.plate)),
-      // Caught here, so the next text still gets its suggestions.
-      catchError(() => of([])),
-    );
   }
 
   protected submit(element: HTMLFormElement): void {

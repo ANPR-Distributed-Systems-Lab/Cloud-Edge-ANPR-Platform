@@ -1,0 +1,25 @@
+<ng-content />
+
+@if (options().length > 0) {
+  <!-- Pressing the mouse here must not take the focus from the field: that closes the list. -->
+  <ul
+    class="list"
+    role="listbox"
+    aria-label="Plates"
+    [id]="listId"
+    (mousedown)="$event.preventDefault()"
+  >
+    @for (plate of options(); track plate) {
+      <li
+        role="option"
+        [id]="optionId($index)"
+        [class.active]="$index === active()"
+        [attr.aria-selected]="$index === active()"
+        (click)="pick(plate)"
+      >
+        <strong>{{ typed() }}</strong
+        >{{ plate.slice(typed().length) }}
+      </li>
+    }
+  </ul>
+}

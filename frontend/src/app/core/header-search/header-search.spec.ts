@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -10,8 +10,11 @@ import { provideRouter, Router } from '@angular/router';
 import { provideApi } from '../../api/generated/operations';
 import { SearchPage } from '../../features/search/pages/search-page/search-page';
 import { App } from '../../app';
+import { errorInterceptor } from '../error.interceptor';
+import { NotificationService } from '../notification.service';
 
 const PATH = '/api/v1/detections/search';
+const SUGGESTIONS_PATH = '/api/v1/detections/plate-suggestions';
 
 @Component({ template: '' })
 class OtherPage {}
@@ -25,7 +28,7 @@ describe('HeaderSearch', () => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
         provideApi(''),
         provideRouter([
@@ -43,7 +46,7 @@ describe('HeaderSearch', () => {
 
   afterEach(() => {
     // Filling the form of the page asks for suggestions too, after a delay.
-    http.match((sent) => sent.url.endsWith('/plate-suggestions'));
+    http.match((sent) => sent.url === SUGGESTIONS_PATH);
     http.verify();
   });
 
@@ -58,7 +61,7 @@ describe('HeaderSearch', () => {
 
   function type(input: HTMLInputElement, value: string): void {
     input.value = value;
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   async function enter(plate: string): Promise<void> {
@@ -81,6 +84,59 @@ describe('HeaderSearch', () => {
     expect(params.has('from')).toBe(false);
     expect(params.has('to')).toBe(false);
     expect(field('#plate').value).toBe('SG810AJ');
+  });
+
+  describe('plate suggestions', () => {
+    // Not all timers: the rendering of Angular waits for real ones.
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    async function typeAndWait(text: string): Promise<void> {
+      type(field(), text);
+      await vi.advanceTimersByTimeAsync(250);
+    }
+
+    function options(): HTMLElement[] {
+      return [...fixture.nativeElement.querySelectorAll('[role="option"]')];
+    }
+
+    function suggestions(): string[] {
+      return options().map((option) => option.textContent!.trim());
+    }
+
+    it('offers the plates that start with the typed text and searches for the chosen one', async () => {
+      await typeAndWait('sj z');
+      const sent = http.expectOne((found) => found.url === SUGGESTIONS_PATH);
+      expect(sent.request.params.get('q')).toBe('SJZ');
+      sent.flush({ items: [{ plate: 'SJZ1232' }, { plate: 'SJZ0001' }] });
+      await render();
+
+      expect(suggestions()).toEqual(['SJZ1232', 'SJZ0001']);
+
+      options()[1].click();
+      await render();
+      expect(router.url).toBe('/search?plate=SJZ0001');
+      expect(request().request.params.get('plate')).toBe('SJZ0001');
+    });
+
+    it('asks for nothing after one character', async () => {
+      await typeAndWait('S');
+
+      http.expectNone((sent) => sent.url === SUGGESTIONS_PATH);
+      expect(suggestions()).toEqual([]);
+    });
+
+    it('stays quiet after an error, and Enter still searches', async () => {
+      await typeAndWait('SJ');
+      http
+        .expectOne((sent) => sent.url === SUGGESTIONS_PATH)
+        .flush({}, { status: 503, statusText: 'x' });
+      await render();
+      expect(TestBed.inject(NotificationService).notice()).toBeNull();
+
+      await enter('SJZ1232');
+      expect(request().request.params.get('plate')).toBe('SJZ1232');
+    });
   });
 
   it('is hidden on the plate search, which has its own field, and back on other pages', async () => {

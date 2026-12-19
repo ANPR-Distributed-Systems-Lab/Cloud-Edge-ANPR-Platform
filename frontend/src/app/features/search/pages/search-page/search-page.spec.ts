@@ -81,7 +81,7 @@ describe('SearchPage', () => {
   function fill(id: string, value: string): void {
     const input: HTMLInputElement = fixture.nativeElement.querySelector(`#${id}`);
     input.value = value;
-    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   function button(name: string): HTMLButtonElement {
@@ -139,11 +139,24 @@ describe('SearchPage', () => {
       await render();
     }
 
-    /** The options the browser offers for the plate field. */
-    function suggestions(): string[] {
-      const field: HTMLInputElement = fixture.nativeElement.querySelector('#plate');
-      return [...field.list!.options].map((option) => option.value);
+    function options(): HTMLElement[] {
+      return [...fixture.nativeElement.querySelectorAll('[role="option"]')];
     }
+
+    function suggestions(): string[] {
+      return options().map((option) => option.textContent!.trim());
+    }
+
+    it('puts the chosen plate in the form, and the search waits for the button', async () => {
+      await type('SJ');
+      await suggest('SJZ1232');
+      options()[0].click();
+      await render();
+      http.expectNone((sent) => sent.url === PATH);
+
+      await click('Search');
+      expect(sentParams(request())['plate']).toBe('SJZ1232');
+    });
 
     it('asks once, when the typing stops, and offers the plates in the given order', async () => {
       await type('s', 100);

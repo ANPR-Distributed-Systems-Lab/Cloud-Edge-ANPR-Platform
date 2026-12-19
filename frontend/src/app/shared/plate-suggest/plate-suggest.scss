@@ -1,0 +1,47 @@
+:host {
+  position: relative;
+  display: block;
+}
+
+/* Over the map below the form: its controls go up to 1000. */
+.list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1100;
+  min-width: 100%;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border-strong);
+  background: var(--app-color-page);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  list-style: none;
+}
+
+li {
+  padding: 0.6rem 0.75rem;
+  color: var(--app-color-muted);
+  font-family: var(--app-font-display);
+  font-size: 1.05rem;
+  line-height: 1.25rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover,
+  &.active {
+    background: var(--app-color-highlight);
+  }
+
+  /* Not by the colour alone: the marked option also has a bar, like a wanted plate. */
+  &.active {
+    box-shadow: inset 3px 0 var(--app-color-accent);
+    color: var(--app-color-text);
+  }
+}
+
+strong {
+  color: var(--app-color-brand);
+  font-weight: inherit;
+}

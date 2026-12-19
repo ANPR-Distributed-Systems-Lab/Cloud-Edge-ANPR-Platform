@@ -87,7 +87,6 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
                                 > make_interval(secs => :gapSeconds), true) AS starts_encounter
                 FROM detections
                 WHERE account_id = :accountId AND detected_at >= :from AND detected_at < :to
-                  AND ocr_confidence >= :minOcrConfidence
             ), plates AS (
                 SELECT plate,
                        count(*) FILTER (WHERE starts_encounter) AS encounters,
@@ -115,13 +114,13 @@ public interface DetectionRepository extends JpaRepository<Detection, UUID>, Jpa
             LIMIT :limit OFFSET :offset
             """, nativeQuery = true)
     List<PlateFrequencyRow> findPlateFrequencies(UUID accountId, OffsetDateTime from, OffsetDateTime to,
-                                                 double minOcrConfidence, long gapSeconds, String timeZone,
-                                                 long minEncounters, String sort, int limit, long offset);
+                                                 long gapSeconds, String timeZone, long minEncounters,
+                                                 String sort, int limit, long offset);
 
     /** How many plates findPlateFrequencies finds in all, for the pages of View 7. */
     @Query(value = PLATE_FREQUENCIES + """
             SELECT count(*) FROM plates WHERE encounters >= :minEncounters
             """, nativeQuery = true)
-    long countFrequentPlates(UUID accountId, OffsetDateTime from, OffsetDateTime to, double minOcrConfidence,
-                             long gapSeconds, String timeZone, long minEncounters);
+    long countFrequentPlates(UUID accountId, OffsetDateTime from, OffsetDateTime to, long gapSeconds,
+                             String timeZone, long minEncounters);
 }

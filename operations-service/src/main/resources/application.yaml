@@ -40,5 +40,3 @@ app:
     encounter-gap: 60m
     # Calendar days of View 7 are counted in this zone, the zone of the users.
     time-zone: Europe/Warsaw
-    # Misreads below it would show up as other cars.
-    min-ocr-confidence: 0.8

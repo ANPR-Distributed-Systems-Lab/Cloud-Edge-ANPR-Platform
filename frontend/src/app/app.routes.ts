@@ -16,6 +16,9 @@ const searchPage = () =>
 const radialPage = () =>
   import('./features/radial/pages/radial-page/radial-page').then((m) => m.RadialPage);
 
+const frequentPage = () =>
+  import('./features/frequent/pages/frequent-page/frequent-page').then((m) => m.FrequentPage);
+
 const alertsPage = () =>
   import('./features/alerts/pages/alerts-page/alerts-page').then((m) => m.AlertsPage);
 
@@ -49,6 +52,7 @@ export const routes: Routes = [
       { path: 'search', loadComponent: searchPage },
       { path: 'live-feed', loadComponent: liveFeedPage },
       { path: 'radial', loadComponent: radialPage },
+      { path: 'frequent', loadComponent: frequentPage },
       { path: 'alerts', loadComponent: alertsPage },
       { path: '**', redirectTo: 'device' },
     ],

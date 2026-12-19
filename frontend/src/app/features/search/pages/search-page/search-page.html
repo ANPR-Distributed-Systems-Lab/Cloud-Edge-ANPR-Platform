@@ -6,7 +6,7 @@
   </div>
 
   <div class="panel-body">
-    <app-search-form (searched)="search($event)" />
+    <app-search-form [initial]="linked" (searched)="search($event)" />
 
     @if (loading()) {
       <p role="status">Loading…</p>

@@ -1,0 +1,95 @@
+<section class="panel">
+  <div class="panel-header">
+    <h1 tabindex="-1">
+      <span class="eyebrow" aria-hidden="true">Whom you pass most often</span>Frequent vehicles
+    </h1>
+  </div>
+
+  <div class="panel-body">
+    <app-frequent-form [initial]="start" (searched)="search($event)" />
+
+    @if (loading()) {
+      <p role="status">Loading…</p>
+    } @else if (error() !== null) {
+      <p class="failure">
+        {{ error() }}
+        <button type="button" (click)="load(pageNumber())">Try again</button>
+      </p>
+    }
+
+    @if (result(); as result) {
+      @if (result.items.length === 0) {
+        <p class="empty" role="status">
+          @if (query().minEncounters > 1) {
+            No plate was met at least {{ query().minEncounters }} times in this time range. Lower
+            the minimum to see the plates met less often.
+          } @else {
+            No plates were detected in this time range.
+          }
+        </p>
+      } @else {
+        <h2>Plates: {{ result.page.totalElements }}</h2>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Plate</th>
+                <th scope="col" class="number" [attr.aria-sort]="ariaSort(SortField.Encounters)">
+                  <button type="button" (click)="sortBy(SortField.Encounters)">Encounters</button>
+                </th>
+                <th scope="col" class="number" [attr.aria-sort]="ariaSort(SortField.Days)">
+                  <button type="button" (click)="sortBy(SortField.Days)">Days</button>
+                </th>
+                <th scope="col" class="number">Detections</th>
+                <th scope="col" class="first-date">First seen</th>
+                <th scope="col" [attr.aria-sort]="ariaSort(SortField.LastSeen)">
+                  <button type="button" (click)="sortBy(SortField.LastSeen)">Last seen</button>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (plate of result.items; track plate.plate) {
+                <tr [class.wanted]="plate.alertId">
+                  <th scope="row">
+                    @if (plate.alertId) {
+                      <span class="badge">Wanted</span>
+                    }
+                    <!-- The detections of the plate in the range shown, in the plate search (View 1). -->
+                    <a
+                      class="plate"
+                      routerLink="/search"
+                      [queryParams]="{ plate: plate.plate, from: query().from, to: query().to }"
+                      >{{ plate.plate }}</a
+                    >
+                  </th>
+                  <td class="number">{{ plate.encounters }}</td>
+                  <td class="number">{{ plate.days }}</td>
+                  <td class="number">{{ plate.detections }}</td>
+                  <td class="first-date">{{ plate.firstSeenAt | date: DATE_FORMAT }}</td>
+                  <td>{{ plate.lastSeenAt | date: DATE_FORMAT }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="pages" aria-label="Pages of the results">
+          <button type="button" [disabled]="pageNumber() === 0" (click)="load(pageNumber() - 1)">
+            Previous
+          </button>
+          <span>
+            Plates {{ shownRange(result) }} of {{ result.page.totalElements }} · Page
+            {{ result.page.page + 1 }} of {{ result.page.totalPages }}
+          </span>
+          <button
+            type="button"
+            [disabled]="pageNumber() + 1 >= result.page.totalPages"
+            (click)="load(pageNumber() + 1)"
+          >
+            Next
+          </button>
+        </nav>
+      }
+    }
+  </div>
+</section>

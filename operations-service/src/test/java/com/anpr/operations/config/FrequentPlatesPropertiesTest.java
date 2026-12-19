@@ -29,6 +29,6 @@ class FrequentPlatesPropertiesTest {
     }
 
     private static FrequentPlatesProperties settings(String zone) {
-        return new FrequentPlatesProperties(Duration.ofMinutes(10), ZoneId.of(zone), 0.8);
+        return new FrequentPlatesProperties(Duration.ofMinutes(10), ZoneId.of(zone));
     }
 }

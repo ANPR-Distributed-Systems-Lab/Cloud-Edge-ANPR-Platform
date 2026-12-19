@@ -115,15 +115,14 @@ public class DetectionService {
                     new FieldViolation("to", FieldCodes.RANGE.name(), "The time range may span at most 90 days"));
         }
         UUID accountId = currentAccount.id();
-        double minOcrConfidence = frequentPlates.minOcrConfidence();
         long gapSeconds = frequentPlates.encounterGap().toSeconds();
         String timeZone = frequentPlates.timeZone().getId();
 
         List<PlateFrequencyRow> rows = detectionRepository.findPlateFrequencies(accountId, period.from(),
-                period.to(), minOcrConfidence, gapSeconds, timeZone, query.minEncounters(), query.order().name(),
-                pageable.getPageSize(), pageable.getOffset());
-        long total = detectionRepository.countFrequentPlates(accountId, period.from(), period.to(), minOcrConfidence,
-                gapSeconds, timeZone, query.minEncounters());
+                period.to(), gapSeconds, timeZone, query.minEncounters(), query.order().name(), pageable.getPageSize(),
+                pageable.getOffset());
+        long total = detectionRepository.countFrequentPlates(accountId, period.from(), period.to(), gapSeconds,
+                timeZone, query.minEncounters());
 
         Map<String, UUID> alertIds = alertService.alertIdsByPlate(accountId,
                 rows.stream().map(PlateFrequencyRow::getPlate).collect(Collectors.toSet()));

@@ -35,7 +35,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -50,7 +49,7 @@ class DetectionServiceFrequencyTest {
     private static final UUID ALERT = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final OffsetDateTime FROM = OffsetDateTime.of(2026, 11, 1, 0, 0, 0, 0, ZoneOffset.UTC);
     private static final FrequentPlatesProperties SETTINGS =
-            new FrequentPlatesProperties(Duration.ofHours(1), ZoneId.of("Europe/Warsaw"), 0.8);
+            new FrequentPlatesProperties(Duration.ofHours(1), ZoneId.of("Europe/Warsaw"));
 
     @Mock private DetectionRepository repository;
     @Mock private DevicePairingService pairingService;
@@ -83,17 +82,17 @@ class DetectionServiceFrequencyTest {
 
         service.plateFrequencies(query(ninetyDays, 3, PlateFrequencyOrder.LAST_SEEN), PageRequest.of(2, 25));
 
-        verify(repository).findPlateFrequencies(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 3600, "Europe/Warsaw", 3,
+        verify(repository).findPlateFrequencies(ACCOUNT, FROM, FROM.plusDays(90), 3600, "Europe/Warsaw", 3,
                 "LAST_SEEN", 25, 50);
-        verify(repository).countFrequentPlates(ACCOUNT, FROM, FROM.plusDays(90), 0.8, 3600, "Europe/Warsaw", 3);
+        verify(repository).countFrequentPlates(ACCOUNT, FROM, FROM.plusDays(90), 3600, "Europe/Warsaw", 3);
     }
 
     @Test
     void onlyAPlateWithAnAlertGetsItsIdAndTheTotalComesFromTheCount() {
         when(currentAccount.id()).thenReturn(ACCOUNT);
-        when(repository.findPlateFrequencies(any(), any(), any(), anyDouble(), anyLong(), anyString(), anyLong(),
+        when(repository.findPlateFrequencies(any(), any(), any(), anyLong(), anyString(), anyLong(),
                 anyString(), anyInt(), anyLong())).thenReturn(List.of(row("WA10001", 3), row("WA10002", 1)));
-        when(repository.countFrequentPlates(any(), any(), any(), anyDouble(), anyLong(), anyString(), anyLong()))
+        when(repository.countFrequentPlates(any(), any(), any(), anyLong(), anyString(), anyLong()))
                 .thenReturn(42L);
         when(alertService.alertIdsByPlate(ACCOUNT, Set.of("WA10001", "WA10002"))).thenReturn(Map.of("WA10001", ALERT));
 

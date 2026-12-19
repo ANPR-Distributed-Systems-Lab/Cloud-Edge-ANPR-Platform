@@ -4,24 +4,13 @@
   min-height: 100dvh;
 }
 
-/* A thin console bar; the bright line under it runs only part of the way, like a progress rule. */
+/* A thin console bar; the line under it is bright only below Sign out. */
 .top-bar {
-  position: relative;
   display: flex;
   align-items: stretch;
   height: 64px;
   background: var(--app-color-sidebar);
   border-bottom: 1px solid var(--app-color-border);
-
-  &::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: -1px;
-    width: 18%;
-    height: 1px;
-    background: var(--app-color-border-strong);
-  }
 }
 
 /* Small spaced label over a large condensed title, as on the console's section headings. */
@@ -49,8 +38,16 @@
   letter-spacing: 0.3em;
 }
 
+/* Starts where the content of the page does. */
+app-header-search {
+  align-self: center;
+  width: 16rem;
+  margin-inline: 2rem;
+}
+
 /* Pushed to the right end of the top bar. */
 .sign-out {
+  position: relative;
   min-width: 44px;
   margin-left: auto;
   padding-inline: 1.5rem;
@@ -64,6 +61,17 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
+
+  /* Over the border of the bar, from the line on the left of the button. */
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -1px;
+    left: -1px;
+    height: 1px;
+    background: var(--app-color-border-strong);
+  }
 
   &:hover {
     background: var(--app-color-sidebar-hover);
@@ -80,6 +88,8 @@
 .sidebar {
   flex: 0 0 260px;
   padding-block: 0.75rem;
+  /* With its border as wide as the brand above, so their lines meet. */
+  box-sizing: border-box;
   border-right: 1px solid var(--app-color-border);
   background: var(--app-color-sidebar);
 }
@@ -209,8 +219,23 @@ main {
     flex-direction: column;
   }
 
+  .top-bar {
+    flex-wrap: wrap;
+    height: auto;
+  }
+
   .brand {
     width: auto;
+    min-height: 64px;
+  }
+
+  /* In a row of its own, under the brand and Sign out. */
+  app-header-search {
+    order: 1;
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 1.25rem 0.75rem;
   }
 
   .sidebar {

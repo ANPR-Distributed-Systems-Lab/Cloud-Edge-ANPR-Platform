@@ -17,7 +17,10 @@ const START_ZOOM = 13;
  * of the component needs the class detection-map and the stylesheet detection-map.scss.
  */
 export function createDetectionMap(element: HTMLElement): L.Map {
-  return L.map(element)
+  const map = L.map(element);
+  // Drops Leaflet's own label with the flag; the OpenStreetMap credit is required and stays.
+  map.attributionControl.setPrefix(false);
+  return map
     .setView(START, START_ZOOM)
     .addLayer(L.tileLayer(TILE_URL, { attribution: TILE_ATTRIBUTION, maxZoom: 19 }))
     .addControl(L.control.scale({ imperial: false }));

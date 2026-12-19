@@ -14,6 +14,13 @@ h2 {
   text-transform: uppercase;
 }
 
+/* What the counts mean, between the form and the list. */
+.hint {
+  margin: 0 0 1.5rem;
+  color: var(--app-color-muted);
+  font-size: 0.9rem;
+}
+
 .empty {
   margin: 0 0 1rem;
   padding: 1rem;

@@ -8,6 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { GeoPoint } from '../../../../api/generated/operations';
+import { DateTimePicker } from '../../../../shared/date-time-picker/date-time-picker';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // The limits of the API.
@@ -47,7 +48,7 @@ function timeRange(form: AbstractControl): ValidationErrors | null {
 /** View 2: the point, the radius and the time range to analyze. */
 @Component({
   selector: 'app-radial-form',
-  imports: [ReactiveFormsModule],
+  imports: [DateTimePicker, ReactiveFormsModule],
   templateUrl: './radial-form.html',
   styleUrl: '../../../../shared/detections/query-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

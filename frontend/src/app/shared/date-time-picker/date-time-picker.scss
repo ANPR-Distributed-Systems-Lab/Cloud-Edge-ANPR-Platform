@@ -1,0 +1,165 @@
+:host {
+  position: relative;
+  display: block;
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--app-color-accent);
+    outline-offset: -2px;
+  }
+}
+
+/* Over the right end of the field, where the browser had its own icon. */
+.toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+}
+
+/* Over the map below the form: its controls go up to 1000. */
+.popup {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 1100;
+  width: 296px;
+  padding: 0.75rem;
+  box-sizing: border-box;
+  border: 1px solid var(--app-color-border-strong);
+  background: var(--app-color-page);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  color: var(--app-color-text);
+  font-family: var(--app-font-display);
+
+  &:focus {
+    outline: none;
+  }
+
+  &.aligned-right {
+    right: 0;
+    left: auto;
+  }
+}
+
+.month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.05rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+
+  button {
+    width: 44px;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th {
+  padding: 0.35rem 0;
+  color: var(--app-color-muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+td {
+  padding: 0;
+}
+
+.day {
+  width: 100%;
+  min-height: 34px;
+  border: 1px solid transparent;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+
+  &.other-month {
+    color: var(--app-color-muted);
+    opacity: 0.6;
+  }
+
+  &.today {
+    border-color: var(--app-color-border-strong);
+  }
+
+  &.selected,
+  &.selected:hover:not(:disabled) {
+    background: var(--app-color-accent);
+    color: var(--app-color-on-accent);
+    opacity: 1;
+  }
+
+  /* Apart from the white of the chosen day. */
+  &:focus-visible {
+    outline-offset: 1px;
+  }
+}
+
+.time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--app-color-border);
+
+  input {
+    width: 3.25rem;
+    min-height: 40px;
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--app-color-border);
+    border-radius: 0;
+    background: var(--app-color-input);
+    color: var(--app-color-brand);
+    font-family: inherit;
+    font-size: 1.1rem;
+    letter-spacing: 0.08em;
+    text-align: center;
+
+    &:focus {
+      outline: none;
+      border-color: var(--app-color-accent);
+    }
+  }
+}
+
+.time-label {
+  margin-right: auto;
+  color: var(--app-color-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  button {
+    flex: 1;
+    min-height: 40px;
+    border: 1px solid var(--app-color-border);
+    font-size: 0.85rem;
+  }
+
+  .done {
+    border-color: var(--app-color-border-strong);
+  }
+}

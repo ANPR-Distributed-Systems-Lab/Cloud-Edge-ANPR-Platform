@@ -1,22 +1,19 @@
 <form #element [formGroup]="form" (ngSubmit)="submit(element)" novalidate>
   <div class="field">
     <label for="plate">Plate</label>
-    <input
-      id="plate"
-      list="plate-suggestions"
-      placeholder="SG810AJ"
-      formControlName="plate"
-      autocomplete="off"
-      autocapitalize="characters"
-      spellcheck="false"
-      [attr.aria-invalid]="form.controls.plate.touched && form.controls.plate.invalid"
-      aria-describedby="plate-error"
-    />
-    <datalist id="plate-suggestions">
-      @for (plate of suggestions(); track plate) {
-        <option [value]="plate"></option>
-      }
-    </datalist>
+    <app-plate-suggest [field]="plateField">
+      <input
+        #plateField
+        id="plate"
+        placeholder="SB052EW"
+        formControlName="plate"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        [attr.aria-invalid]="form.controls.plate.touched && form.controls.plate.invalid"
+        aria-describedby="plate-error"
+      />
+    </app-plate-suggest>
     <p class="error" id="plate-error">
       @if (form.controls.plate.touched && form.controls.plate.invalid) {
         Enter 2 to 10 letters and digits.
@@ -26,12 +23,16 @@
 
   <div class="field">
     <label for="from">From</label>
-    <input id="from" type="datetime-local" formControlName="from" />
+    <app-date-time-picker label="From" clearable>
+      <input id="from" type="datetime-local" formControlName="from" />
+    </app-date-time-picker>
   </div>
 
   <div class="field">
     <label for="to">To</label>
-    <input id="to" type="datetime-local" formControlName="to" />
+    <app-date-time-picker label="To" clearable>
+      <input id="to" type="datetime-local" formControlName="to" />
+    </app-date-time-picker>
   </div>
 
   <button type="submit">Search</button>

@@ -5,6 +5,9 @@
       <span class="brand-label">Cloud-edge</span>
       ANPR Platform
     </a>
+    @if (!onPlateSearch()) {
+      <app-header-search />
+    }
     @if (auth.enabled) {
       <button type="button" class="sign-out" (click)="signOut()">Sign out</button>
     }

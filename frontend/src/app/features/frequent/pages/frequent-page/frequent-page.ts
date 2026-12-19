@@ -18,6 +18,8 @@ import {
 } from '../../components/frequent-form/frequent-form';
 
 const PAGE_SIZE = 20;
+/** As in the contract of GET /detections/frequent-plates; the server does the counting. */
+const ENCOUNTER_GAP_MINUTES = 60;
 // Without seconds: an encounter lasts minutes.
 const DATE_FORMAT = 'd MMM y, HH:mm';
 
@@ -40,6 +42,7 @@ export class FrequentPage {
   protected readonly start = defaultQuery();
   protected readonly query = signal<FrequentQuery>(this.start);
   protected readonly SortField = FrequentPlateSortField;
+  protected readonly ENCOUNTER_GAP_MINUTES = ENCOUNTER_GAP_MINUTES;
   protected readonly DATE_FORMAT = DATE_FORMAT;
   protected readonly result = signal<FrequentPlatePage | null>(null);
   protected readonly pageNumber = signal(0);

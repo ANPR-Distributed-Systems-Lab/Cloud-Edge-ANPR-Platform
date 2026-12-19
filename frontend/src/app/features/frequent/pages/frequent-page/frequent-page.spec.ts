@@ -137,6 +137,14 @@ describe('FrequentPage', () => {
     });
   });
 
+  it('explains what an encounter is before the first answer', () => {
+    request();
+
+    const hint = fixture.nativeElement.querySelector('.hint').textContent.replace(/\s+/g, ' ');
+    expect(hint).toContain('An encounter is one meeting with a vehicle');
+    expect(hint).toContain('up to 60 minutes apart');
+  });
+
   it('opens the form with exactly the range of the first list', async () => {
     request();
     // In the middle of a minute: the form shows whole minutes, so the list must start from one too.

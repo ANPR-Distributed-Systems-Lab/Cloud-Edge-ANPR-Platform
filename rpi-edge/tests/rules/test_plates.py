@@ -41,6 +41,15 @@ def test_other_texts_fail(text):
     assert not is_polish_plate(text)
 
 
+@pytest.mark.parametrize("text", [
+    "CBC12345", "TKC12345", "TKM12345", "TKP12345", "NOT12345", "NOX12345", "PX12345",  # Dz.U. 2024 poz. 1709
+    "DWW12345", "LVB12345", "ONX12345",  # Dz.U. 2025 poz. 939
+    "CCE12345", "CCM12345", "STR12345", "STN12345", "NOZ12345", "NOP12345",  # Dz.U. 2026 poz. 891
+])
+def test_county_codes_added_after_the_2022_regulation_pass(text):
+    assert is_polish_plate(text)
+
+
 def test_annex_13_has_every_county_code():
     assert len(COUNTY_CODES) == 16
-    assert sum(len(codes.split()) for codes in COUNTY_CODES.values()) == 421
+    assert sum(len(codes.split()) for codes in COUNTY_CODES.values()) == 437

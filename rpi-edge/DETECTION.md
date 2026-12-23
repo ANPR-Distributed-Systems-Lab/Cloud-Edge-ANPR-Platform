@@ -138,8 +138,8 @@ about 14 m between frames, which makes tracking unreliable, and the ML analysis 
 added nothing for the OCR with rejects. It can be added in `pipeline.py` when real drives show repeated wrong reads.
 
 The format check (`rules/plates.py`) implements `ml-models/PLATE_FORMAT.md`, written from the registration
-regulation (Dz.U. 2022 poz. 1847 with the amendment of 2023) and checked against its text: ordinary car plates
-(voivodeship letter, one of the 421 county codes of annex 13, a vehicle part in one of its layouts, no B, D, I, O,
+regulation (Dz.U. 2024 poz. 1709 with the amendments of 2025 and 2026) and checked against its text: ordinary car
+plates (voivodeship letter, one of the 437 county codes of annex 13, a vehicle part in one of its layouts, no B, D, I, O,
 Z in the vehicle part, no run of digits all zeros) and individual plates pass (decided 2026-11-12). Reduced,
 motorcycle, temporary, historic, diplomatic and service plates fail and are not sent. 412 of the 415 labeled texts
 pass (PLATE_FORMAT.md, last section).

@@ -34,7 +34,7 @@ Decided 2026-11-12. Each line is the decision, the reason follows in the section
 | Configuration | Only the device configuration of device-management (thresholds, model versions, camera, batching), which also holds the defaults; the device keeps a copy and has no settings of its own ([section 4](#4-configuration)) |
 | Device identity | Cognito only (the `device` app client, username and password from pairing); no AWS keys on the device ([section 5](#5-device-account)) |
 | Models | The versions are part of the configuration; device-management signs S3 download URLs for them; immutable versions, SHA-256 checked, cached on the SD card; a new version is swapped in without a restart ([section 6](#6-models)) |
-| Queues | One SQLite queue (WAL, `synchronous=FULL`) on the SD card per stream: detections, locations, metrics, photos; only what is to be sent; 30 days at most (metrics 6) ([section 7](#7-queues-and-sending)) |
+| Queues | One SQLite queue (WAL, `synchronous=FULL`) on the SD card per stream: detections, locations, metrics, photos; only what is to be sent; 30 days at most (metrics 7) ([section 7](#7-queues-and-sending)) |
 | Sending | Batches in the shape of each contract; section 4 of the ingest contract decides delete / quarantine / retry, the same code for every stream ([section 7](#7-queues-and-sending)) |
 | Position | The GNSS module on UART0; a detection carries the last fix at the capture of its frame (at most `gps.maxFixAgeSeconds` old, its age in `fixAgeMs`); a frame without one is not read ([section 8](#8-position-and-the-track)) |
 | Track | A point every `locationSampleSeconds`, moving or not, to `device-locations` ([section 8](#8-position-and-the-track)) |
@@ -296,7 +296,7 @@ detections in both ONNX Runtime and PyTorch, corners within 0.024 px). Output `(
 |---|---|---|---|
 | `detections` | `DetectionEvent` | 30 days, 100 000 rows | `POST /api/v1/ingest/detections` |
 | `locations` | `LocationPoint` | 30 days, 200 000 rows | `POST /api/v1/ingest/device-locations` |
-| `metrics` | `DeviceMetric` | 6 days (the platform refuses older), 20 000 rows | `POST /api/v1/device/metrics` |
+| `metrics` | `DeviceMetric` | 7 days (the platform refuses older), 20 000 rows | `POST /api/v1/device/metrics` |
 | `images` | `ImageJob`: the frame id, its capture time, the path of the JPEG | 30 days, `photos.maxStored` rows (default 2000) | presigned URL, then S3 ([section 9](#9-photos)) |
 
 - An item is stored as the document that is sent and read back into the same dataclass. The items of one frame are

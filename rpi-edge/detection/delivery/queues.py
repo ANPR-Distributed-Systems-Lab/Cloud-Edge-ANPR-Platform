@@ -3,7 +3,7 @@
   queue       stored (SD card, /state/outbox/<name>.sqlite3)   sent to
   detections  DetectionEvent, 30 days                           POST /api/v1/ingest/detections
   locations   LocationPoint, 30 days                            POST /api/v1/ingest/device-locations
-  metrics     DeviceMetric, 6 days (older ones are refused)     POST /api/v1/device/metrics
+  metrics     DeviceMetric, 7 days                              POST /api/v1/device/metrics
   images      ImageJob, 30 days, photos.maxStored (JPEG beside)  POST /api/v1/images/presigned-urls, then PUT to S3
 """
 from collections.abc import Callable
@@ -29,10 +29,10 @@ METRIC_CODEC = ItemCodec(DeviceMetric.to_document, DeviceMetric.from_document, l
                          lambda m: m.recorded_at.timestamp())
 
 # The platform refuses detections and points older than 30 days, and measurements older than 7 days: keeping them
-# longer would only fill the SD card. Metrics stop a day early, so a measurement never leaves just to be refused.
+# longer would only fill the SD card.
 DETECTION_RETENTION_DAYS, DETECTION_MAX_ROWS = 30, 100_000
 LOCATION_RETENTION_DAYS, LOCATION_MAX_ROWS = 30, 200_000
-METRIC_RETENTION_DAYS, METRIC_MAX_ROWS = 6, 20_000
+METRIC_RETENTION_DAYS, METRIC_MAX_ROWS = 7, 20_000
 # The photos: photos.maxStored of the configuration applies below this ceiling (its contract maximum).
 IMAGE_RETENTION_DAYS, IMAGE_MAX_ROWS = 30, 20_000
 
@@ -74,7 +74,7 @@ def streams(queues: Queues, env: Environment) -> list[Stream]:
                kinds.TRACK_NOT_SENT, loss_is_fault=True),
         # One measurement is recorded per interval: it leaves at once, and after an outage the backlog goes in
         # batches of the largest size the contract allows.
-        # Metrics older than 6 days are dropped by design (the platform refuses them after 7): no fault.
+        # Metrics older than 7 days are dropped by design (the platform would refuse them): no fault.
         Stream("metrics", env.metrics_url, queues.metrics, MetricsBatch, lambda c: MAX_METRICS_BATCH, lambda c: 0.0,
                kinds.METRICS_NOT_SENT, loss_is_fault=False),
     ]
